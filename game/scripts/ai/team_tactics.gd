@@ -1,0 +1,163 @@
+class_name TeamTactics
+extends RefCounted
+## Ordres de placement de toute une équipe, selon le poste de chacun et la phase de jeu.
+## Tout est en repère local (voir TacticsContext).
+
+## Ordre d'un joueur : où aller, et s'il sprinte.
+class Order:
+	var target: Vector3
+	var sprint: bool
+
+	func _init(t: Vector3, s: bool) -> void:
+		target = t
+		sprint = s
+
+
+## Un défenseur sans ballon ne dépasse jamais ce x (juste avant la ligne médiane).
+const DEF_MAX_X := -0.5
+const DEF_GAP_DEFEND := 6.0
+const DEF_GAP_ATTACK := 8.0
+const MARK_GAP := 1.5
+const COVER_DIST := 3.0
+const COUNTER_PRESS_TIME := 3.0
+const COUNTER_PRESS_RANGE := 8.0
+## Une cible plus loin que ça fait sprinter.
+const SPRINT_DIST := 6.0
+
+
+## Un ordre par coéquipier ; null pour l'humain et pour le porteur.
+static func orders(ctx: TacticsContext) -> Array:
+	var out: Array = []
+	out.resize(ctx.mates.size())
+	var free: Array[int] = []
+	for i in ctx.mates.size():
+		if ctx.ai[i] and i != ctx.carrier_index:
+			free.append(i)
+	var hl := ctx.half_length
+	var gap := DEF_GAP_ATTACK if ctx.phase == TacticsContext.Phase.ATTACK else DEF_GAP_DEFEND
+	var line_x := clampf(ctx.ball.x - gap, -hl + 2.0, DEF_MAX_X)
+	if ctx.phase != TacticsContext.Phase.ATTACK:
+		var presser := _presser(ctx, free)
+		if presser != -1:
+			out[presser] = _order(ctx, presser, ctx.ball, true)
+			free.erase(presser)
+		if ctx.phase == TacticsContext.Phase.DEFEND:
+			var cover := _closest(ctx, free, ctx.ball)
+			if cover != -1:
+				var own_goal := Vector3(-hl, 0.0, 0.0)
+				out[cover] = _order(ctx, cover, AIDecision.cover_position(ctx.carrier, own_goal, COVER_DIST), true)
+				free.erase(cover)
+	match ctx.phase:
+		TacticsContext.Phase.DEFEND:
+			_defend(ctx, free, out, line_x)
+		TacticsContext.Phase.ATTACK:
+			_attack(ctx, free, out, line_x)
+		_:
+			_loose(ctx, free, out)
+	return out
+
+
+static func _defend(ctx: TacticsContext, free: Array[int], out: Array, line_x: float) -> void:
+	var hl := ctx.half_length
+	var hw := ctx.half_width
+	var own_goal := Vector3(-hl, 0.0, 0.0)
+	# Marquage : les défenseurs restants se partagent les adversaires (le porteur est déjà pressé).
+	var defs: Array[int] = []
+	var def_pos: Array[Vector3] = []
+	var def_sides: Array[int] = []
+	for i in free:
+		if ctx.lines[i] == Formation.Line.DEF:
+			defs.append(i)
+			def_pos.append(ctx.mates[i])
+			def_sides.append(ctx.sides[i])
+	var targets: Array[Vector3] = []
+	for o in ctx.opponents:
+		if o.distance_to(ctx.carrier) > 0.5:
+			targets.append(o)
+	var marks := Marking.assign(def_pos, def_sides, targets)
+	for k in defs.size():
+		var i := defs[k]
+		if marks[k] != -1:
+			out[i] = _order(ctx, i, Marking.goal_side(targets[marks[k]], own_goal, MARK_GAP), false)
+		else:
+			out[i] = _order(ctx, i, Vector3(line_x, 0.0, ctx.bases[i].z), false)
+	for i in free:
+		match ctx.lines[i]:
+			Formation.Line.MID:
+				# Entre le ballon et notre but, de son côté, pour couper l'axe.
+				var x := maxf(ctx.ball.x - 3.0, line_x + 2.0)
+				var z := clampf(ctx.ball.z * 0.5 + ctx.sides[i] * 0.3 * hw, -hw + 1.0, hw - 1.0)
+				out[i] = _order(ctx, i, Vector3(x, 0.0, z), false)
+			Formation.Line.FWD:
+				if ctx.since_loss < COUNTER_PRESS_TIME \
+						and ctx.mates[i].distance_to(ctx.carrier) < COUNTER_PRESS_RANGE:
+					out[i] = _order(ctx, i, ctx.carrier, true)
+				else:
+					var x := clampf(ctx.ball.x + 8.0, -0.1 * hl, 0.3 * hl)
+					out[i] = _order(ctx, i, Vector3(x, 0.0, ctx.bases[i].z), false)
+
+
+static func _attack(ctx: TacticsContext, free: Array[int], out: Array, line_x: float) -> void:
+	var hl := ctx.half_length
+	var hw := ctx.half_width
+	var taken: Array[Vector3] = []
+	for i in free:
+		match ctx.lines[i]:
+			Formation.Line.DEF:
+				var z := clampf(ctx.bases[i].z * 1.2, -hw + 1.5, hw - 1.5)
+				out[i] = _order(ctx, i, Vector3(line_x, 0.0, z), false)
+			Formation.Line.MID:
+				var spot := SupportSpots.support(ctx.carrier, ctx.mates[i], ctx.sides[i], ctx.opponents,
+						taken, hl, hw)
+				taken.append(spot)
+				out[i] = _order(ctx, i, spot, false)
+			Formation.Line.FWD:
+				out[i] = _order(ctx, i, SupportSpots.space(ctx.carrier, ctx.mates[i], ctx.opponents, hl, hw), false)
+
+
+static func _loose(ctx: TacticsContext, free: Array[int], out: Array) -> void:
+	var hl := ctx.half_length
+	var hw := ctx.half_width
+	for i in free:
+		var p := ctx.bases[i]
+		p.x = clampf(p.x + ctx.ball.x * 0.4, -hl + 1.0, hl - 1.0)
+		p.z = clampf(p.z + ctx.ball.z * 0.3, -hw + 1.0, hw - 1.0)
+		out[i] = _order(ctx, i, p, false)
+
+
+## Le plus proche du ballon dont la zone contient le ballon ; sinon le plus proche tout court.
+static func _presser(ctx: TacticsContext, free: Array[int]) -> int:
+	var in_zone: Array[int] = []
+	for i in free:
+		if _in_zone(ctx.lines[i], ctx.ball.x, ctx.half_length):
+			in_zone.append(i)
+	var best := _closest(ctx, in_zone, ctx.ball)
+	return best if best != -1 else _closest(ctx, free, ctx.ball)
+
+
+static func _in_zone(line: int, x: float, hl: float) -> bool:
+	match line:
+		Formation.Line.DEF:
+			return x <= 0.0
+		Formation.Line.MID:
+			return x >= -0.7 * hl and x <= 0.5 * hl
+		_:
+			return x >= -0.2 * hl
+
+
+static func _closest(ctx: TacticsContext, candidates: Array[int], point: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for i in candidates:
+		var d := ctx.mates[i].distance_squared_to(point)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+static func _order(ctx: TacticsContext, i: int, target: Vector3, sprint: bool) -> Order:
+	var t := Vector3(target.x, 0.0, target.z)
+	if ctx.lines[i] == Formation.Line.DEF:
+		t.x = minf(t.x, DEF_MAX_X)
+	return Order.new(t, sprint or ctx.mates[i].distance_to(t) > SPRINT_DIST)

@@ -1,0 +1,135 @@
+extends TestCase
+
+const HL := 20.0
+const HW := 10.0
+const P := TacticsContext.Phase
+
+
+## Contexte de test : coéquipiers aux positions de base de la formation (sauf `moved`),
+## tous IA, since_loss = 10, porteur = ballon.
+func _ctx(phase: TacticsContext.Phase, ball: Vector3, opponents: Array, moved: Dictionary = {},
+		formation: String = "2-2-1") -> TacticsContext:
+	var f := Formation.preset(formation)
+	var c := TacticsContext.new()
+	c.half_length = HL
+	c.half_width = HW
+	c.phase = phase
+	c.ball = ball
+	c.carrier = ball
+	c.carrier_index = -1
+	c.since_loss = 10.0
+	for i in f.size():
+		var base := f.base_position(i, 0, HL, HW)
+		c.bases.append(base)
+		c.mates.append(moved.get(i, base))
+		c.lines.append(f.line_of(i))
+		c.sides.append(f.side_of(i))
+		c.ai.append(true)
+	c.opponents.assign(opponents)
+	return c
+
+
+func _near_count(orders: Array, point: Vector3, dist: float) -> int:
+	var n := 0
+	for o in orders:
+		if o != null and (o as TeamTactics.Order).target.distance_to(point) < dist:
+			n += 1
+	return n
+
+
+func _target(orders: Array, i: int) -> Vector3:
+	return (orders[i] as TeamTactics.Order).target
+
+
+func test_phase_pass_in_flight_is_attack() -> void:
+	assert_eq(TacticsContext.phase_for(0, -1, 0, 8.0), P.ATTACK)
+	assert_eq(TacticsContext.phase_for(0, -1, 0, 1.0), P.LOOSE)
+	assert_eq(TacticsContext.phase_for(1, 0, 0, 0.0), P.DEFEND)
+
+
+func test_to_local_mirrors_team1() -> void:
+	assert_vec_near(TacticsContext.to_local(Vector3(3, 1, -2), 1), Vector3(-3, 1, 2))
+
+
+func test_defenders_never_cross_halfway() -> void:
+	var opp := [Vector3(15, 0, 0), Vector3(10, 0, 3), Vector3(8, 0, -3), Vector3(0, 0, 0), Vector3(-3, 0, 2)]
+	var d := TeamTactics.orders(_ctx(P.DEFEND, Vector3(15, 0, 0), opp))
+	assert_true(_target(d, 0).x <= TeamTactics.DEF_MAX_X)
+	assert_true(_target(d, 1).x <= TeamTactics.DEF_MAX_X)
+	var c := _ctx(P.ATTACK, Vector3(15, 0, 0), opp, {4: Vector3(15, 0, 0)})
+	c.carrier_index = 4
+	var a := TeamTactics.orders(c)
+	assert_true(_target(a, 0).x <= TeamTactics.DEF_MAX_X)
+	assert_true(_target(a, 1).x <= TeamTactics.DEF_MAX_X)
+	assert_true(a[4] == null)
+
+
+func test_single_presser() -> void:
+	var carrier := Vector3(-5, 0, 0)
+	var opp := [carrier, Vector3(-8, 0, -5), Vector3(-8, 0, 5), Vector3(2, 0, 0), Vector3(8, 0, 0)]
+	assert_eq(_near_count(TeamTactics.orders(_ctx(P.DEFEND, carrier, opp)), carrier, 0.5), 1)
+
+
+func test_presser_comes_from_zone() -> void:
+	var carrier := Vector3(-16, 0, 4)
+	var opp := [carrier, Vector3(-10, 0, 0), Vector3(5, 0, 0)]
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, opp, {1: Vector3(-16, 0, 0), 3: Vector3(-16, 0, 7)}))
+	assert_true(_target(o, 1).distance_to(carrier) < 0.5)
+	assert_true(_target(o, 3).distance_to(carrier) >= 0.5)
+
+
+func test_defender_marks_goal_side() -> void:
+	var carrier := Vector3(5, 0, 0)
+	var free_opp := Vector3(-8, 0, -5)
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier, free_opp]))
+	assert_true(_target(o, 0).x < -8.0)
+	assert_true(_target(o, 0).distance_to(free_opp) <= 1.6)
+
+
+func test_counter_press_then_hold() -> void:
+	var carrier := Vector3(3, 0, 0)
+	var moved := {2: Vector3(2, 0, 0), 3: Vector3(2, 0, 2), 4: Vector3(3, 0, 5)}
+	var c := _ctx(P.DEFEND, carrier, [carrier], moved)
+	c.since_loss = 1.0
+	assert_true(_target(TeamTactics.orders(c), 4).distance_to(carrier) < 0.5)
+	c.since_loss = 5.0
+	assert_true(_target(TeamTactics.orders(c), 4).x >= -0.1 * HL)
+
+
+func test_attack_mids_have_open_distinct_lanes() -> void:
+	var carrier := Vector3.ZERO
+	var opp := [Vector3(4, 0, 0), Vector3(3, 0, -4), Vector3(3, 0, 4)]
+	var c := _ctx(P.ATTACK, carrier, opp, {2: carrier})
+	c.carrier_index = 2
+	var o := TeamTactics.orders(c)
+	assert_true(o[2] == null)
+	assert_true(PassTargeting.lane_open(_target(o, 3), carrier, c.opponents))
+
+
+func test_human_carrier_gets_two_open_options() -> void:
+	var carrier := Vector3(-8, 0, 2)
+	var opp := [Vector3(-4, 0, 2), Vector3(-6, 0, -2), Vector3(0, 0, 0), Vector3(5, 0, 4), Vector3(10, 0, -3)]
+	var c := _ctx(P.ATTACK, carrier, opp, {4: carrier})
+	c.carrier_index = 4
+	c.ai[4] = false
+	var o := TeamTactics.orders(c)
+	assert_true(o[4] == null)
+	assert_true(PassTargeting.lane_open(_target(o, 2), carrier, c.opponents))
+	assert_true(PassTargeting.lane_open(_target(o, 3), carrier, c.opponents))
+	assert_true(_target(o, 2).distance_to(_target(o, 3)) >= SupportSpots.TAKEN_RADIUS)
+
+
+func test_loose_ball_one_chaser() -> void:
+	var ball := Vector3(2, 0, 1)
+	var o := TeamTactics.orders(_ctx(P.LOOSE, ball, [Vector3(6, 0, 0), Vector3(-3, 0, 4)]))
+	assert_eq(_near_count(o, ball, 0.5), 1)
+
+
+func test_two_one_two_attack_shape() -> void:
+	var carrier := Vector3(-12, 0, -4)
+	var c := _ctx(P.ATTACK, carrier, [Vector3(0, 0, 0), Vector3(-5, 0, 3)], {0: carrier}, "2-1-2")
+	c.carrier_index = 0
+	var o := TeamTactics.orders(c)
+	assert_true(_target(o, 3).x >= 0.45 * HL - 0.001)
+	assert_true(_target(o, 4).x >= 0.45 * HL - 0.001)
+	assert_true(_target(o, 1).x <= TeamTactics.DEF_MAX_X)
