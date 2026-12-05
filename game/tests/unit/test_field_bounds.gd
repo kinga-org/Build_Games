@@ -70,3 +70,8 @@ func test_restart_end_line_clamps_z() -> void:
 func test_contains_with_margin() -> void:
 	assert_true(not _b().contains(Vector3(21, 0, 0), 0.5))
 	assert_true(_b().contains(Vector3(21, 0, 0), 3.0))
+
+
+func test_goal_counts_when_previous_frame_straddles_line() -> void:
+	assert_eq(_b().goal_scored_by(Vector3(20.07, 0.11, 0), Vector3(20.24, 0.11, 0)), 0)
+	assert_eq(_b().goal_scored_by(Vector3(-20.07, 0.11, 0), Vector3(-20.24, 0.11, 0)), 1)

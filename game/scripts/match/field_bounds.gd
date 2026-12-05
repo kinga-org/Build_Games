@@ -21,13 +21,14 @@ func _init(config: MatchConfig) -> void:
 
 
 ## Renvoie l'équipe qui marque (0 ou 1) si le ballon vient de franchir entièrement une ligne
-## de but entre les poteaux et sous la barre, en venant du terrain. Sinon -1.
+## de but entre les poteaux et sous la barre (il ne l'avait pas entièrement franchie à la frame
+## précédente). Sinon -1.
 func goal_scored_by(prev_pos: Vector3, pos: Vector3) -> int:
 	if not _in_goal_mouth(pos):
 		return -1
-	if pos.x - BALL_RADIUS > half_length and prev_pos.x <= half_length:
+	if pos.x - BALL_RADIUS > half_length and prev_pos.x - BALL_RADIUS <= half_length:
 		return 0
-	if pos.x + BALL_RADIUS < -half_length and prev_pos.x >= -half_length:
+	if pos.x + BALL_RADIUS < -half_length and prev_pos.x + BALL_RADIUS >= -half_length:
 		return 1
 	return -1
 
