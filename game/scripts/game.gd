@@ -4,10 +4,10 @@ extends Node
 const MATCH_SCENE := "res://scenes/match.tscn"
 const MENU_SCENE := "res://scenes/ui/pre_match.tscn"
 
-var pending_config: Resource
+var pending_config: MatchConfig
 
 
-func start_match(config: Resource) -> void:
+func start_match(config: MatchConfig) -> void:
 	pending_config = config
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MATCH_SCENE)
