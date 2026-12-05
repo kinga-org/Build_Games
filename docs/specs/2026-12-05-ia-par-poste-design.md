@@ -1,0 +1,59 @@
+# Design court — IA par poste (retour playtest étape 1)
+
+Date : 2026-12-05
+Statut : brouillon, en attente de validation
+Origine : `2026-12-05-baolim-pokotany-design.md` §9 (retour playtest).
+
+Légende : **[toi]** = décidé par l'auteur. **[proposition]** = choix de Claude, à corriger.
+
+## Pourquoi
+
+L'IA défend mal et se place mal, surtout les coéquipiers. Les postes existent dans le code mais ne servent qu'au placement de départ. L'anti-objectif « un match où l'on subit l'IA sans sentir que son perso compte » est touché. Le prototype n'est pas « fun » tant que ce n'est pas réglé, donc on le fait avant l'étape 2. **[proposition, acceptée par l'auteur]**
+
+## Décisions
+
+- Chaque poste a son comportement (défenseur, milieu, attaquant). **[toi : d'accord avec la proposition]**
+- Formation par défaut : **2-2-1** (2 défenseurs, 2 milieux, 1 attaquant). **[toi]**
+- La formation ne doit pas être figée : elle devient une donnée (liste de postes + positions), pas du code. **[toi]** Pour l'instant : 2-2-1 pour les deux équipes, et un deuxième modèle (2-1-2) existe seulement pour prouver que ça marche. Le choix de formation dans un menu viendra plus tard. **[proposition]**
+- Ton perso occupe le poste d'attaquant (la pointe du 2-2-1), mais reste libre d'aller où il veut. **[proposition]**
+
+## Comportement visé [proposition, acceptée]
+
+**Quand l'adversaire a le ballon (défense)**
+- Un seul joueur presse le porteur : le plus proche **dont la zone contient le ballon** (sinon le plus proche tout court). Un deuxième couvre entre le porteur et notre but.
+- **Défenseurs** : ne passent jamais la ligne médiane. Chacun marque l'adversaire le plus avancé de son côté, en se plaçant entre lui et notre but. Sans adversaire dans sa zone : garde sa ligne.
+- **Milieux** : se placent entre le ballon et notre but, côté gauche / côté droit, pour couper les passes vers l'axe.
+- **Attaquant** : juste après la perte du ballon (≈ 3 s), presse le porteur s'il est proche ; ensuite reste près de la médiane pour être une solution de contre-attaque.
+- Tout le bloc recule ensemble : la ligne des défenseurs suit le ballon mais reste devant notre but.
+
+**Quand on a le ballon (attaque)**
+- **Défenseurs** : remontent jusqu'à leur limite (pas au-delà de la médiane), restent écartés, offrent une passe en retrait.
+- **Milieux** : cherchent un point proche du porteur (6–10 m) avec une **ligne de passe libre** (aucun adversaire près de la trajectoire), plutôt vers l'avant.
+- **Attaquant (IA)** : reste haut, cherche l'espace le plus loin des défenseurs adverses dans le dernier tiers.
+- **Quand c'est toi qui as le ballon** : au moins 2 coéquipiers vont vers un point où la ligne de passe vers toi est libre.
+
+**Ballon libre** : le plus proche de chaque équipe y va, les autres tiennent leur position de bloc.
+
+## Approches considérées
+
+| Approche | Principe | Pour | Contre |
+|---|---|---|---|
+| **A. Règles par poste + points candidats notés** | Chaque poste calcule sa cible avec des règles simples ; pour se démarquer, on note quelques points candidats (ligne de passe libre, distance aux adversaires) | Lisible, réglable, testable en logique pure, rapide | Moins « émergent » qu'une IA par score complète |
+| B. IA par score partout | Chaque joueur note des dizaines de positions à chaque décision | Flexible | Difficile à régler et à comprendre, plus coûteux |
+| C. Arbres de comportement | Une machine à états / un arbre par poste | Structure claire pour beaucoup d'états | Trop lourd pour 3 postes et 2 phases |
+
+**Choisi : A. [proposition]** Raison : ça couvre tout le comportement visé, reste en logique pure testable (comme le reste du projet), et prépare 7v7 / 9v9 (on ajoute des postes et des formations, pas un nouveau système).
+
+## Comment on saura que c'est mieux
+
+- Tests en logique pure : un défenseur ne dépasse jamais la médiane ; deux défenseurs ne marquent pas le même adversaire ; un point de démarquage choisi a une ligne de passe libre ; la formation 2-1-2 donne bien 2/1/2 postes.
+- Test de match automatique (IA contre IA) : en défense, les défenseurs restent dans leur camp ; quand l'humain a le ballon, au moins 2 coéquipiers ont une ligne de passe libre après ~1,5 s ; le match ne régresse pas (pas de pluie de buts à l'engagement).
+- Critère final : l'auteur rejoue et juge que ses coéquipiers et la défense sont crédibles pour un match de quartier.
+
+## Hors périmètre
+
+Choix de formation dans le menu, gardiens (7v7), consignes tactiques, fautes. Le reste du retour (contrôles, caméra, terrain à lignes, « premier à X ») sera traité quand l'auteur le donnera.
+
+## Laissé au constructeur
+
+Distances exactes, fréquence de décision, notation des points candidats, découpage du code.
