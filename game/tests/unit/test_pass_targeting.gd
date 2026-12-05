@@ -42,3 +42,15 @@ func test_pass_speed() -> void:
 func test_lead_position() -> void:
 	assert_vec_near(PassTargeting.lead_position(Vector3.ZERO, Vector3(10, 0, 0), Vector3(0, 0, 2), 10.0),
 			Vector3(10, 0, 2))
+
+
+func test_lane_blocked_by_opponent_on_segment() -> void:
+	assert_true(not PassTargeting.lane_open(Vector3.ZERO, Vector3(10, 0, 0), _arr([Vector3(5, 0, 0.5)])))
+
+
+func test_lane_open_when_opponent_far_from_segment() -> void:
+	assert_true(PassTargeting.lane_open(Vector3.ZERO, Vector3(10, 0, 0), _arr([Vector3(5, 0, 3)])))
+
+
+func test_lane_ignores_opponent_beyond_receiver() -> void:
+	assert_true(PassTargeting.lane_open(Vector3.ZERO, Vector3(10, 0, 0), _arr([Vector3(13, 0, 0)])))
