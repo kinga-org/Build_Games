@@ -95,3 +95,25 @@ func test_dribble_goes_around_opponent_in_front() -> void:
 
 func test_dribble_straight_when_opponent_behind() -> void:
 	assert_vec_near(AIDecision.dribble_dir(Vector3(1, 0, 0), Vector3.ZERO, Vector3(-1, 0, 0)), Vector3(1, 0, 0))
+
+
+func test_pass_lane_checked_to_lead_point() -> void:
+	# Ligne libre vers où est le receveur, mais coupée vers où le ballon ira (receveur lancé).
+	var from := Vector3.ZERO
+	var mates: Array[Vector3] = [Vector3(8, 0, 0)]
+	var leads: Array[Vector3] = [Vector3(8, 0, 6)]
+	var opp: Array[Vector3] = [Vector3(4, 0, 3)]
+	assert_eq(AIDecision.choose_pass(from, Vector3(1, 0, 0), mates, opp), 0)
+	assert_eq(AIDecision.choose_pass(from, Vector3(1, 0, 0), mates, opp, -1, leads), -1)
+
+
+func test_human_open_even_if_not_best_receiver() -> void:
+	# L'humain, libre et ligne dégagée, reste « démarqué » même si un autre coéquipier a un meilleur score.
+	var from := Vector3.ZERO
+	var human := Vector3(-5, 0, 0)
+	var mates: Array[Vector3] = [human, Vector3(12, 0, 0)]
+	var opp: Array[Vector3] = [Vector3(-5, 0, 8)]
+	assert_eq(AIDecision.choose_pass(from, Vector3(1, 0, 0), mates, opp), 1)
+	assert_true(AIDecision.receiver_open(from, human, human, opp))
+	assert_true(not AIDecision.receiver_open(from, human, human, [Vector3(-2.5, 0, 0)] as Array[Vector3]))
+	assert_true(not AIDecision.receiver_open(from, human, human, [Vector3(-5, 0, 1)] as Array[Vector3]))

@@ -94,8 +94,12 @@ func _decide_with_ball() -> void:
 		return
 	var mates := match_scene.teammates_of(me)
 	var positions: Array[Vector3] = []
+	var leads: Array[Vector3] = []
 	for m in mates:
 		positions.append(m.global_position)
+		var dist := Vector2(m.global_position.x - me.global_position.x, m.global_position.z - me.global_position.z).length()
+		leads.append(PassTargeting.lead_position(me.global_position, m.global_position, m.velocity,
+				PassTargeting.pass_speed(dist)))
 	var opp_pos: Array[Vector3] = []
 	for o in opponents:
 		opp_pos.append(o.global_position)
@@ -103,8 +107,13 @@ func _decide_with_ball() -> void:
 	var prefer := -1
 	if human_mate and Vector3(human.velocity.x, 0.0, human.velocity.z).dot(to_goal.normalized()) > HUMAN_RUN_SPEED:
 		prefer = mates.find(human)
-	var pass_idx := AIDecision.choose_pass(me.global_position, to_goal, positions, opp_pos, prefer)
-	var human_open := human_mate and pass_idx != -1 and mates[pass_idx] == human
+	var pass_idx := AIDecision.choose_pass(me.global_position, to_goal, positions, opp_pos, prefer, leads)
+	var human_open := false
+	if human_mate:
+		var h := mates.find(human)
+		var hd := positions[h].distance_to(me.global_position)
+		human_open = hd >= AIDecision.PASS_MIN_DIST and hd <= AIDecision.PASS_MAX_DIST \
+				and AIDecision.receiver_open(me.global_position, positions[h], leads[h], opp_pos)
 	var gain := 0.0
 	if pass_idx != -1:
 		gain = (positions[pass_idx] - me.global_position).dot(to_goal.normalized())

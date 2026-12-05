@@ -72,8 +72,10 @@ static func cover_position(carrier_pos: Vector3, own_goal: Vector3, dist: float)
 ## Meilleur receveur : à PASS_MIN_DIST–PASS_MAX_DIST m, ligne libre, pas marqué de près.
 ## Score = progression vers le but × 0,3 + liberté (adversaire le plus proche, plafonné à 6 m) × 0,5,
 ## + PREFER_BONUS pour `prefer`. Passes latérales et en retrait permises. -1 si aucun.
+## `leads` : point où le ballon sera envoyé pour chaque receveur (devant un joueur lancé) ;
+## s'il est donné, la ligne vers ce point doit aussi être libre.
 static func choose_pass(from: Vector3, goal_dir: Vector3, mates: Array[Vector3], opponents: Array[Vector3],
-		prefer: int = -1) -> int:
+		prefer: int = -1, leads: Array[Vector3] = []) -> int:
 	var dir := Vector3(goal_dir.x, 0.0, goal_dir.z).normalized()
 	var best := -1
 	var best_score := -INF
@@ -81,13 +83,11 @@ static func choose_pass(from: Vector3, goal_dir: Vector3, mates: Array[Vector3],
 		var to := mates[i] - from
 		to.y = 0.0
 		var d := to.length()
-		if d < PASS_MIN_DIST or d > PASS_MAX_DIST or not PassTargeting.lane_open(from, mates[i], opponents):
+		if d < PASS_MIN_DIST or d > PASS_MAX_DIST:
 			continue
-		var free := INF
-		for o in opponents:
-			free = minf(free, Vector2(o.x - mates[i].x, o.z - mates[i].z).length())
-		if free < MARKED_DIST:
+		if not receiver_open(from, mates[i], leads[i] if i < leads.size() else mates[i], opponents):
 			continue
+		var free := _nearest_dist(mates[i], opponents)
 		var score := to.dot(dir) * 0.3 + minf(free, 6.0) * 0.5
 		if i == prefer:
 			score += PREFER_BONUS
@@ -95,6 +95,20 @@ static func choose_pass(from: Vector3, goal_dir: Vector3, mates: Array[Vector3],
 			best_score = score
 			best = i
 	return best
+
+
+## Vrai si on peut servir ce coéquipier : lignes libres vers lui et vers `lead` (où le ballon
+## sera envoyé), et aucun adversaire à moins de MARKED_DIST de lui.
+static func receiver_open(from: Vector3, mate: Vector3, lead: Vector3, opponents: Array[Vector3]) -> bool:
+	return PassTargeting.lane_open(from, mate, opponents) and PassTargeting.lane_open(from, lead, opponents) \
+			and _nearest_dist(mate, opponents) >= MARKED_DIST
+
+
+static func _nearest_dist(p: Vector3, others: Array[Vector3]) -> float:
+	var d := INF
+	for o in others:
+		d = minf(d, Vector2(o.x - p.x, o.z - p.z).length())
+	return d
 
 
 ## Direction de dribble : vers le but, sauf si un adversaire proche est devant ; alors on le
