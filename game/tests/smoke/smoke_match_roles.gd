@@ -3,6 +3,8 @@ extends SceneTree
 ## R1 : quand l'humain a le ballon, au moins 2 coéquipiers IA ont une ligne de passe libre vers lui.
 ## R2 : en défense, les défenseurs restent dans leur camp, les attaquants adverses dans notre tiers
 ## ne sont pas plus souvent libres qu'avec l'ancienne IA, et le match n'a pas plus de buts (IA contre IA).
+## R2 mesure aussi la forme d'équipe : pas de mêlée autour du ballon, des possessions qui durent,
+## peu de joueurs qui courent droit vers le ballon.
 
 const MATCH := preload("res://scenes/match.tscn")
 const R1_WAIT := 2.0
@@ -11,13 +13,20 @@ const R1_BLOCKERS: Array[Vector3] = [Vector3(3, 0, 1.8), Vector3(3, 0, -1.8), Ve
 		Vector3(9, 0, -3), Vector3(12, 0, 0)]
 const R1_MIN_OPTIONS := 2
 const R2_MAX_SHARE := 0.01
-const R2_LIMIT := 200.0
+const R2_LIMIT := 400.0
+const R2_HALF := 60.0
 ## Un attaquant adverse dans notre tiers est « couvert » si un de nos joueurs est à moins de
 ## FREE_DIST, ou entre lui et notre but (x local plus petit) à moins de GOAL_SIDE_DIST. Sinon il est libre.
 const FREE_DIST := 2.5
 const GOAL_SIDE_DIST := 5.0
-## Ancienne IA (graines 42 / 7 / 99, 2 × 30 s) : 9, 8 et 6 buts ; attaquants libres 15 %, 11 %, 17 %.
-const R2_MAX_GOALS := 9
+## Ancienne IA (2 × 60 s, graines 42 / 7) : 18 et 19 buts ; attaquants libres 11–17 %.
+const R2_MAX_GOALS := 18
+## Forme d'équipe (retour playtest n°2) : avant la révision 2, 3,3–3,7 joueurs près du ballon,
+## ~1,1 s de possession, 43–46 % des joueurs en mouvement courant vers le ballon.
+const NEAR_DIST := 5.0
+const R2_MAX_NEAR := 2.2
+const R2_MIN_SPELL := 2.0
+const R2_MAX_RUN_AT := 0.3
 const R2_MAX_FREE_SHARE := 0.2
 
 var _m: MatchScene
@@ -29,6 +38,13 @@ var _violations := 0
 var _def_samples := 0
 var _free_samples := 0
 var _third_samples := 0
+var _frames := 0
+var _near := 0
+var _moving := 0
+var _run_at := 0
+var _changes := 0
+var _last_team := -1
+var _play_time := 0.0
 
 
 func _initialize() -> void:
@@ -102,7 +118,7 @@ func _r1(delta: float) -> bool:
 	if options < R1_MIN_OPTIONS:
 		return _fail("R1 options=%d" % options)
 	_step = 1
-	_new_match(false, 30.0)
+	_new_match(false, R2_HALF)
 	return false
 
 
@@ -118,6 +134,16 @@ func _r2(delta: float) -> bool:
 			return _fail("R2 share=%.3f" % share)
 		if free_share > R2_MAX_FREE_SHARE:
 			return _fail("R2 free_share=%.3f" % free_share)
+		var near := float(_near) / maxf(_frames, 1)
+		var spell := _play_time / maxf(_changes, 1)
+		var run_at := float(_run_at) / maxf(_moving, 1)
+		print("R2 shape near=%.2f spell=%.2fs run_at=%.2f" % [near, spell, run_at])
+		if near > R2_MAX_NEAR:
+			return _fail("R2 near=%.2f" % near)
+		if spell < R2_MIN_SPELL:
+			return _fail("R2 spell=%.2f" % spell)
+		if run_at > R2_MAX_RUN_AT:
+			return _fail("R2 run_at=%.2f" % run_at)
 		var goals: int = _m.rules.score[0] + _m.rules.score[1]
 		if goals > R2_MAX_GOALS:
 			return _fail("R2 goals=%d" % goals)
@@ -128,6 +154,7 @@ func _r2(delta: float) -> bool:
 		return _fail("R2 match non terminé")
 	if not _m.is_playing():
 		return false
+	_shape(delta)
 	var carrier := _m.ball.carrier as Footballer
 	if carrier == null:
 		return false
@@ -164,3 +191,27 @@ func _r2(delta: float) -> bool:
 			_free_samples += 1
 			break
 	return false
+
+
+## Mesures de forme d'équipe, à chaque frame de jeu.
+func _shape(delta: float) -> void:
+	_frames += 1
+	_play_time += delta
+	var b := _m.ball.global_position
+	var carrier := _m.ball.carrier as Footballer
+	if carrier != null:
+		if _last_team != -1 and carrier.team != _last_team:
+			_changes += 1
+		_last_team = carrier.team
+	for f in _m.players:
+		if f == carrier:
+			continue
+		if f.global_position.distance_to(b) < NEAR_DIST:
+			_near += 1
+		var v := Vector3(f.velocity.x, 0, f.velocity.z)
+		if v.length() > 3.0:
+			_moving += 1
+			var to := b - f.global_position
+			to.y = 0
+			if to.length() > 1.0 and v.normalized().dot(to.normalized()) > 0.8:
+				_run_at += 1
