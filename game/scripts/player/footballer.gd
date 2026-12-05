@@ -21,7 +21,9 @@ const SHOT_LIFT_MIN := 0.02
 const SHOT_LIFT_MAX := 0.12
 
 @export var team: int = 0
-@export var role: Formation.Role = Formation.Role.MID
+## Index du poste dans la formation de l'équipe.
+@export var slot: int = 0
+@export var line: Formation.Line = Formation.Line.MID
 @export var stats: PlayerStats
 
 var is_human := false

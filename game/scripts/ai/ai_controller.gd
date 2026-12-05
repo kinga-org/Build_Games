@@ -54,7 +54,7 @@ func _decide() -> void:
 	var carrier := ball.carrier as Footballer
 	var bounds := match_scene.bounds
 	if carrier != null and carrier.team == me.team:
-		_go(Formation.home_position(me.role, me.team, ball.global_position, bounds.half_length, bounds.half_width), false)
+		_go(match_scene.formations[me.team].home_position(me.slot, me.team, ball.global_position, bounds.half_length, bounds.half_width), false)
 		return
 	var team := match_scene.teammates_of(me)
 	team.append(me)
@@ -72,7 +72,7 @@ func _decide() -> void:
 		var own_goal := match_scene.attack_goal_center(1 - me.team)
 		_go(AIDecision.cover_position(carrier.global_position, own_goal, COVER_DIST), true)
 	else:
-		_go(Formation.home_position(me.role, me.team, ball.global_position, bounds.half_length, bounds.half_width), false)
+		_go(match_scene.formations[me.team].home_position(me.slot, me.team, ball.global_position, bounds.half_length, bounds.half_width), false)
 
 
 func _decide_with_ball() -> void:

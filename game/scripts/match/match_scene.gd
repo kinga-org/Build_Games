@@ -20,6 +20,8 @@ var rules: MatchRules
 var bounds: FieldBounds
 var ball: Ball
 var players: Array[Footballer] = []
+## Formation de chaque équipe.
+var formations: Array[Formation] = []
 var human: Footballer
 var camera: MatchCamera
 var human_controller: HumanController
@@ -44,16 +46,21 @@ func _ready() -> void:
 		ball.carry_bounds = bounds
 	add_child(ball)
 	for team in 2:
-		for role in Formation.Role.values():
+		var formation := Formation.preset(config.team_formations[team])
+		formations.append(formation)
+		# Ton perso occupe le poste d'attaquant (premier FWD de l'équipe 0).
+		var human_slot := formation.first_slot(Formation.Line.FWD)
+		for slot in formation.size():
 			var f: Footballer = FOOTBALLER.instantiate()
 			f.team = team
-			f.role = role
+			f.slot = slot
+			f.line = formation.line_of(slot)
 			f.stats = PlayerStats.new()
 			f.ball = ball
-			f.position = Formation.kickoff_position(role, team, bounds.half_length, bounds.half_width)
+			f.position = formation.kickoff_position(slot, team, bounds.half_length, bounds.half_width)
 			add_child(f)
 			players.append(f)
-			if human_controlled and team == 0 and role == Formation.Role.FWD_LEFT:
+			if human_controlled and team == 0 and slot == maxi(human_slot, 0):
 				human = f
 	if human != null:
 		camera = MatchCamera.new()
@@ -168,7 +175,7 @@ func _reset_kickoff() -> void:
 	clear_pass_request()
 	ball.drop_at(Vector3(0, FieldBounds.BALL_RADIUS, 0))
 	for f in players:
-		_place(f, Formation.kickoff_position(f.role, f.team, bounds.half_length, bounds.half_width))
+		_place(f, formations[f.team].kickoff_position(f.slot, f.team, bounds.half_length, bounds.half_width))
 	var team := rules.kickoff_team
 	var kicker: Footballer = human if human != null and human.team == team else _closest_of_team(team, Vector3.ZERO)
 	var side := 1.0 if team == 0 else -1.0

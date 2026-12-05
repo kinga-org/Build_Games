@@ -14,6 +14,8 @@ enum FieldType { WALLS, LINES }
 @export var goal_width: float = 2.5
 @export var goal_height: float = 1.0
 @export var players_per_team: int = 5
+## Formation de chaque équipe (nom de préréglage de Formation).
+@export var team_formations: PackedStringArray = ["2-2-1", "2-2-1"]
 
 
 static func from_choices(p_end_mode: EndMode, minutes: int, goals: int, p_field_type: FieldType) -> MatchConfig:
