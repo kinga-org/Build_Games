@@ -71,3 +71,18 @@ Mesures (IA contre IA, 2 × 60 s, graines 42 et 7) :
 - 43–46 % des joueurs en mouvement courent droit vers le ballon.
 - Le porteur IA dribble vers le but et ne passe que sous pression (< 2,5 m) et vers l'avant (cône 40°) : les démarquages ne sont presque jamais servis.
 - Essais isolés : couvreur à 6 m → ordres près du ballon en défense 2,9 → 1,9 ; sans contre-pressing ou milieux marquant seulement dans notre tiers → effet faible ; passe précoce du porteur → +30 % de passes, −20 % de pertes, mêlée inchangée.
+
+## Révision 2 — défense en zone et porteur qui sert les appels (validée par l'auteur : « Oui, vas-y »)
+
+**Défense (l'adversaire a le ballon)** **[proposition, acceptée]**
+- Un seul joueur presse le porteur, et **lui seul tacle**.
+- Un couvreur reste **à 6 m** entre le porteur et notre but (au lieu de 3 m).
+- Les autres tiennent leur couloir et leur ligne. Les défenseurs marquent toujours les attaquants qui entrent dans notre camp ; les milieux ne suivent un adversaire que dans notre tiers.
+- **Plus de contre-pressing** : l'attaquant reste devant pour la contre-attaque.
+
+**Porteur IA** **[proposition, acceptée]**
+- Il passe à un coéquipier démarqué (ligne libre, pas marqué de près) dès qu'un adversaire approche à moins de 5 m, y compris en latéral ou en retrait.
+- Sans pression, il passe aussi si un coéquipier libre est nettement plus avancé (passe en profondeur).
+- Il te sert quand tu demandes (E) ou quand tu es démarqué avec une ligne libre.
+
+**Comment on saura** (IA contre IA, 2 × 60 s) : en moyenne au plus **2,2** joueurs à moins de 5 m du ballon (aujourd'hui 3,3–3,7) ; une équipe garde le ballon au moins **2 s** en moyenne (aujourd'hui ~1,1 s) ; au plus **30 %** des joueurs en mouvement courent droit vers le ballon (aujourd'hui 43–46 %). Puis l'auteur rejoue.
