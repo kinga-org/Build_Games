@@ -9,7 +9,6 @@ const HUMAN_OPEN_DIST := 25.0
 const HUMAN_MARK_DIST := 3.0
 const MIN_HOLD_TIME := 0.4
 const ARRIVE_DIST := 0.4
-const COVER_DIST := 3.0
 
 var match_scene: MatchScene
 
@@ -50,29 +49,17 @@ func _decide() -> void:
 	if me.has_ball():
 		_decide_with_ball()
 		return
-	var ball := match_scene.ball
-	var carrier := ball.carrier as Footballer
-	var bounds := match_scene.bounds
-	if carrier != null and carrier.team == me.team:
-		_go(match_scene.formations[me.team].home_position(me.slot, me.team, ball.global_position, bounds.half_length, bounds.half_width), false)
-		return
-	var team := match_scene.teammates_of(me)
-	team.append(me)
-	var positions: Array[Vector3] = []
-	for f in team:
-		positions.append(f.global_position)
-	# Tout défenseur au contact du porteur adverse peut tenter un tacle.
-	if carrier != null and me.global_position.distance_to(carrier.global_position) < Footballer.TACKLE_RANGE \
+	var carrier := match_scene.ball.carrier as Footballer
+	# Tout joueur au contact du porteur adverse peut tenter un tacle.
+	if carrier != null and carrier.team != me.team \
+			and me.global_position.distance_to(carrier.global_position) < Footballer.TACKLE_RANGE \
 			and randf() < TACKLE_CHANCE:
 		me.try_tackle()
-	if team[AIDecision.closest_index(positions, ball.global_position)] == me:
-		_go(ball.global_position + ball.linear_velocity * 0.3, true)
-	elif carrier != null and team[AIDecision.second_closest_index(positions, ball.global_position)] == me:
-		# Deuxième défenseur : se place entre le porteur et notre but.
-		var own_goal := match_scene.attack_goal_center(1 - me.team)
-		_go(AIDecision.cover_position(carrier.global_position, own_goal, COVER_DIST), true)
-	else:
-		_go(match_scene.formations[me.team].home_position(me.slot, me.team, ball.global_position, bounds.half_length, bounds.half_width), false)
+	# Placement selon le poste : l'ordre vient de la tactique d'équipe.
+	var order = match_scene.team_orders(me.team)[me.slot]
+	if order != null:
+		var o := order as TeamTactics.Order
+		_go(TacticsContext.to_local(o.target, me.team), o.sprint)
 
 
 func _decide_with_ball() -> void:

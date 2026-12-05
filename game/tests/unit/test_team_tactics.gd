@@ -133,3 +133,32 @@ func test_two_one_two_attack_shape() -> void:
 	assert_true(_target(o, 3).x >= 0.45 * HL - 0.001)
 	assert_true(_target(o, 4).x >= 0.45 * HL - 0.001)
 	assert_true(_target(o, 1).x <= TeamTactics.DEF_MAX_X)
+
+
+func test_mid_tracks_runner_left_unmarked() -> void:
+	# 3 adversaires dans notre moitié, 2 défenseurs : un milieu prend le troisième.
+	var carrier := Vector3(3, 0, 0)
+	var runners := [Vector3(-8, 0, -5), Vector3(-8, 0, 5), Vector3(-9, 0, 0.5)]
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier] + runners))
+	for r in runners:
+		assert_eq(_near_count(o, r, 1.6), 1)
+
+
+func test_marker_sprints_to_catch_his_man() -> void:
+	var carrier := Vector3(5, 0, 0)
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier, Vector3(-8, 0, -5)], {0: Vector3(-6, 0, -4)}))
+	assert_true((o[0] as TeamTactics.Order).sprint)
+
+
+func test_defensive_line_drops_behind_ball() -> void:
+	var carrier := Vector3(4, 0, 0)
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier, Vector3(8, 0, 3)]))
+	assert_true(_target(o, 0).x <= -5.0)
+	assert_true(_target(o, 1).x <= -5.0)
+
+
+func test_defender_picks_up_runner_before_halfway() -> void:
+	var carrier := Vector3(8, 0, 3)
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier, Vector3(3, 0, -1)]))
+	assert_true(absf(_target(o, 0).z - -1.0) < 1.0)
+	assert_true(_target(o, 0).x <= TeamTactics.DEF_MAX_X)

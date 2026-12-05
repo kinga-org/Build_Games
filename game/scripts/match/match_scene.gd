@@ -28,6 +28,12 @@ var human_controller: HumanController
 ## Joueur qui engage ; remis à null dès que le ballon change de porteur.
 var kickoff_taker: Footballer
 
+## Temps de jeu écoulé (n'avance qu'en PLAYING).
+var match_clock := 0.0
+
+var _possession_since := 0.0
+var _orders_cache: Array = [[], []]
+var _orders_frame: Array[int] = [-1, -1]
 var _prev_ball := Vector3.ZERO
 var _wait := 0.0
 var _pending := Callable()
@@ -87,7 +93,9 @@ func _ready() -> void:
 	rules.phase_changed.connect(_on_phase_changed)
 	ball.possession_changed.connect(func(c: Node3D) -> void:
 		if c != kickoff_taker:
-			kickoff_taker = null)
+			kickoff_taker = null
+		if c != null:
+			_possession_since = match_clock)
 	_reset_kickoff()
 
 
@@ -103,6 +111,7 @@ func _physics_process(delta: float) -> void:
 		human_controller.enabled = is_playing()
 	var pos := ball.global_position
 	if rules.phase == MatchRules.Phase.PLAYING:
+		match_clock += delta
 		# Ordre important : le but est vérifié avant le chrono (un but à la dernière frame compte).
 		var scorer := bounds.goal_scored_by(_prev_ball, pos)
 		if scorer >= 0:
@@ -142,6 +151,41 @@ func opponents_of(f: Footballer) -> Array[Footballer]:
 
 func attack_goal_center(team: int) -> Vector3:
 	return Vector3(bounds.half_length if team == 0 else -bounds.half_length, 0.0, 0.0)
+
+
+## Vue tactique d'une équipe, en repère local (voir TacticsContext).
+func tactics_context(team: int) -> TacticsContext:
+	var c := TacticsContext.new()
+	c.half_length = bounds.half_length
+	c.half_width = bounds.half_width
+	var carrier := ball.carrier as Footballer
+	var carrier_team := carrier.team if carrier != null else -1
+	c.phase = TacticsContext.phase_for(team, carrier_team, ball.last_touch_team, ball.linear_velocity.length())
+	c.ball = TacticsContext.to_local(ball.global_position, team)
+	c.carrier = TacticsContext.to_local(carrier.global_position, team) if carrier != null else c.ball
+	var formation := formations[team]
+	for f in players:
+		if f.team == team:
+			if f == carrier:
+				c.carrier_index = c.mates.size()
+			c.mates.append(TacticsContext.to_local(f.global_position, team))
+			c.lines.append(f.line)
+			c.sides.append(formation.side_of(f.slot))
+			c.bases.append(formation.base_position(f.slot, 0, bounds.half_length, bounds.half_width))
+			c.ai.append(f != human)
+		else:
+			c.opponents.append(TacticsContext.to_local(f.global_position, team))
+	c.since_loss = match_clock - _possession_since if c.phase == TacticsContext.Phase.DEFEND else 0.0
+	return c
+
+
+## Ordres de l'équipe (un par poste, index = slot, repère local) ; calculés une fois par frame physique.
+func team_orders(team: int) -> Array:
+	var frame := Engine.get_physics_frames()
+	if _orders_frame[team] != frame:
+		_orders_frame[team] = frame
+		_orders_cache[team] = TeamTactics.orders(tactics_context(team))
+	return _orders_cache[team]
 
 
 ## Secondes depuis la dernière demande de passe de l'humain (INF si aucune en attente).

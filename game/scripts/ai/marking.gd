@@ -6,32 +6,40 @@ extends RefCounted
 const CENTRAL_BAND := 2.0
 
 
-## Pour chaque défenseur, l'index de l'adversaire à marquer, ou -1.
-## Seuls les adversaires dans notre moitié (x < 0) comptent. Du plus avancé (x le plus petit)
+## Pour chaque défenseur, l'index de l'adversaire à marquer, ou -1. Le côté est une préférence.
+## Seuls les adversaires avec x < max_x comptent (par défaut : notre moitié). Du plus avancé (x le plus petit)
 ## au moins avancé, chacun va au défenseur libre de son côté le plus proche. Jamais deux fois
 ## le même adversaire.
-static func assign(defenders: Array[Vector3], sides: Array[int], opponents: Array[Vector3]) -> Array[int]:
+static func assign(defenders: Array[Vector3], sides: Array[int], opponents: Array[Vector3],
+		max_x: float = 0.0) -> Array[int]:
 	var result: Array[int] = []
 	result.resize(defenders.size())
 	result.fill(-1)
 	var order: Array[int] = []
 	for i in opponents.size():
-		if opponents[i].x < 0.0:
+		if opponents[i].x < max_x:
 			order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool: return opponents[a].x < opponents[b].x)
-	for oi in order:
-		var opp := opponents[oi]
-		var best := -1
-		var best_d := INF
-		for di in defenders.size():
-			if result[di] != -1 or not _on_side(opp, sides[di]):
+	# 1er passage : chacun de son côté. 2e passage : un défenseur resté libre glisse sur
+	# l'adversaire non marqué le plus avancé, quel que soit le côté.
+	var taken: Array[int] = []
+	for strict in [true, false]:
+		for oi in order:
+			if taken.has(oi):
 				continue
-			var d := defenders[di].distance_squared_to(opp)
-			if d < best_d:
-				best_d = d
-				best = di
-		if best != -1:
-			result[best] = oi
+			var opp := opponents[oi]
+			var best := -1
+			var best_d := INF
+			for di in defenders.size():
+				if result[di] != -1 or (strict and not _on_side(opp, sides[di])):
+					continue
+				var d := defenders[di].distance_squared_to(opp)
+				if d < best_d:
+					best_d = d
+					best = di
+			if best != -1:
+				result[best] = oi
+				taken.append(oi)
 	return result
 
 

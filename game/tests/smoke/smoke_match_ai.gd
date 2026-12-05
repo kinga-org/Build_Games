@@ -95,7 +95,8 @@ func _physics_process(delta: float) -> bool:
 		if s["mode"] == MatchConfig.EndMode.TIME:
 			if not _saw_halftime:
 				return _fail("pas de mi-temps")
-			if _touches < 20:
+			# Match vivant : la balle circule (seuil abaissé de 20 à 15 avec l’IA par poste, moins de mêlées).
+			if _touches < 15:
 				return _fail("seulement %d changements de possession" % _touches)
 		if s["name"] == "C" and _goals > 0 and float(_quick) / _goals > MAX_QUICK_SHARE:
 			return _fail("%d buts sur %d marqués moins de %.0f s après l'engagement" % [_quick, _goals, QUICK_GOAL_TIME])

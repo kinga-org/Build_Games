@@ -1,0 +1,164 @@
+extends SceneTree
+## Smoke : comportement par poste.
+## R1 : quand l'humain a le ballon, au moins 2 coéquipiers IA ont une ligne de passe libre vers lui.
+## R2 : en défense, les défenseurs restent dans leur camp, et le match n'a pas plus de buts
+## qu'avec l'ancienne IA (IA contre IA). La part d'attaquants libres dans notre tiers est affichée
+## pour information seulement : l'attaque cherche l'espace exprès, cette mesure juge les deux camps.
+
+const MATCH := preload("res://scenes/match.tscn")
+const R1_WAIT := 2.0
+## Adversaires figés qui coupent les lignes de passe vers les positions de base (repère monde).
+const R1_BLOCKERS: Array[Vector3] = [Vector3(3, 0, 1.8), Vector3(3, 0, -1.8), Vector3(9, 0, 3),
+		Vector3(9, 0, -3), Vector3(12, 0, 0)]
+const R1_MIN_OPTIONS := 2
+const R2_MAX_SHARE := 0.01
+const R2_LIMIT := 200.0
+## Un attaquant adverse dans notre tiers est « couvert » si un de nos joueurs est à moins de
+## FREE_DIST, ou entre lui et notre but (x local plus petit) à moins de GOAL_SIDE_DIST. Sinon il est libre.
+const FREE_DIST := 2.5
+const GOAL_SIDE_DIST := 5.0
+## Ancienne IA (graines 42 / 7 / 99, 2 × 30 s) : 9, 8 et 6 buts.
+const R2_MAX_GOALS := 9
+
+var _m: MatchScene
+var _step := 0
+var _t := 0.0
+var _setup := false
+var _samples := 0
+var _violations := 0
+var _def_samples := 0
+var _free_samples := 0
+var _third_samples := 0
+
+
+func _initialize() -> void:
+	seed(42)
+	_new_match(true, 180.0)
+
+
+func _new_match(with_human: bool, half: float) -> void:
+	if _m != null:
+		_m.queue_free()
+	var c := MatchConfig.new()
+	c.field_type = MatchConfig.FieldType.WALLS
+	c.end_mode = MatchConfig.EndMode.TIME
+	c.half_duration_sec = half
+	_m = MATCH.instantiate()
+	_m.config = c
+	_m.human_controlled = with_human
+	root.add_child(_m)
+	_t = 0.0
+	_setup = false
+
+
+func _fail(msg: String) -> bool:
+	print("SMOKE FAIL " + msg)
+	quit(1)
+	return true
+
+
+func _physics_process(delta: float) -> bool:
+	match _step:
+		0:
+			return _r1(delta)
+		1:
+			return _r2(delta)
+	return false
+
+
+func _r1(delta: float) -> bool:
+	if not _m.is_playing():
+		return false
+	if not _setup:
+		_setup = true
+		# L'humain garde le ballon dans le camp adverse ; les adversaires restent figés.
+		_m.human.global_position = Vector3(6, 0.02, 0)
+		_m.ball.take(_m.human, 0)
+		var k := 0
+		for f in _m.players:
+			if f.team == 1:
+				f.global_position = R1_BLOCKERS[k] + Vector3(0, 0.02, 0)
+				k += 1
+				for child in f.get_children():
+					if child is AIController:
+						child.set_physics_process(false)
+		return false
+	_t += delta
+	if _t < R1_WAIT:
+		return false
+	var opp: Array[Vector3] = []
+	for f in _m.players:
+		if f.team == 1:
+			opp.append(f.global_position)
+	var hp := _m.human.global_position
+	var options := 0
+	for f in _m.players:
+		if f.team != 0 or f == _m.human:
+			continue
+		var d := f.global_position.distance_to(hp)
+		if d >= 3.0 and d <= 12.0 and PassTargeting.lane_open(f.global_position, hp, opp):
+			options += 1
+	print("R1 options=%d" % options)
+	if options < R1_MIN_OPTIONS:
+		return _fail("R1 options=%d" % options)
+	_step = 1
+	_new_match(false, 30.0)
+	return false
+
+
+func _r2(delta: float) -> bool:
+	_t += delta
+	if _m.rules.phase == MatchRules.Phase.FINISHED:
+		var share := float(_violations) / maxf(float(_samples), 1.0)
+		var free_share := float(_free_samples) / maxf(float(_third_samples), 1.0)
+		print("R2 samples=%d violations=%d share=%.3f free=%d/%d(third)/%d(def) free_share=%.3f score=%d-%d" % [
+				_samples, _violations, share, _free_samples, _third_samples, _def_samples, free_share,
+				_m.rules.score[0], _m.rules.score[1]])
+		if share > R2_MAX_SHARE:
+			return _fail("R2 share=%.3f" % share)
+		var goals: int = _m.rules.score[0] + _m.rules.score[1]
+		if goals > R2_MAX_GOALS:
+			return _fail("R2 goals=%d" % goals)
+		print("SMOKE PASS")
+		quit(0)
+		return true
+	if _t > R2_LIMIT:
+		return _fail("R2 match non terminé")
+	if not _m.is_playing():
+		return false
+	var carrier := _m.ball.carrier as Footballer
+	if carrier == null:
+		return false
+	for f in _m.players:
+		if f.team == carrier.team or f.line != Formation.Line.DEF:
+			continue
+		_samples += 1
+		if TacticsContext.to_local(f.global_position, f.team).x > 0.5:
+			_violations += 1
+	# Attaquants adverses (hors porteur) dans le tiers de l'équipe qui défend.
+	var defending := 1 - carrier.team
+	var hl := _m.bounds.half_length
+	_def_samples += 1
+	var in_third := false
+	for a in _m.players:
+		if a.team != carrier.team or a == carrier:
+			continue
+		if TacticsContext.to_local(a.global_position, defending).x > -hl / 3.0:
+			continue
+		if not in_third:
+			in_third = true
+			_third_samples += 1
+		var covered := false
+		var ax := TacticsContext.to_local(a.global_position, defending).x
+		for d in _m.players:
+			if d.team != defending:
+				continue
+			var dist := d.global_position.distance_to(a.global_position)
+			var goal_side := TacticsContext.to_local(d.global_position, defending).x < ax
+			if dist < FREE_DIST or (goal_side and dist < GOAL_SIDE_DIST):
+				covered = true
+				break
+		if not covered:
+			_free_samples += 1
+			break
+	return false

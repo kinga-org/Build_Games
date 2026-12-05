@@ -15,7 +15,7 @@ class Order:
 
 ## Un défenseur sans ballon ne dépasse jamais ce x (juste avant la ligne médiane).
 const DEF_MAX_X := -0.5
-const DEF_GAP_DEFEND := 6.0
+const DEF_GAP_DEFEND := 9.0
 const DEF_GAP_ATTACK := 8.0
 const MARK_GAP := 1.5
 const COVER_DIST := 3.0
@@ -23,6 +23,11 @@ const COUNTER_PRESS_TIME := 3.0
 const COUNTER_PRESS_RANGE := 8.0
 ## Une cible plus loin que ça fait sprinter.
 const SPRINT_DIST := 6.0
+## Les adversaires sont pris au marquage dès qu'ils passent ce x (fraction de half_length),
+## avant la médiane, pour ne pas les laisser partir lancés dans notre dos.
+const MARK_ZONE := 0.25
+## Un marqueur plus loin que ça de sa place sprinte pour ne pas se faire distancer.
+const MARK_SPRINT_DIST := 2.0
 
 
 ## Un ordre par coéquipier ; null pour l'humain et pour le porteur.
@@ -74,14 +79,39 @@ static func _defend(ctx: TacticsContext, free: Array[int], out: Array, line_x: f
 	for o in ctx.opponents:
 		if o.distance_to(ctx.carrier) > 0.5:
 			targets.append(o)
-	var marks := Marking.assign(def_pos, def_sides, targets)
+	var mark_x := MARK_ZONE * hl
+	var marks := Marking.assign(def_pos, def_sides, targets, mark_x)
 	for k in defs.size():
 		var i := defs[k]
 		if marks[k] != -1:
-			out[i] = _order(ctx, i, Marking.goal_side(targets[marks[k]], own_goal, MARK_GAP), false)
+			out[i] = _mark_order(ctx, i, Marking.goal_side(targets[marks[k]], own_goal, MARK_GAP))
 		else:
 			out[i] = _order(ctx, i, Vector3(line_x, 0.0, ctx.bases[i].z), false)
+	# Les milieux suivent les adversaires de notre moitié que les défenseurs n'ont pas pris.
+	var marked: Array[int] = []
+	for m in marks:
+		if m != -1:
+			marked.append(m)
+	var runners: Array[Vector3] = []
+	for t in targets.size():
+		if not marked.has(t):
+			runners.append(targets[t])
+	var mids: Array[int] = []
+	var mid_pos: Array[Vector3] = []
+	var any_side: Array[int] = []
 	for i in free:
+		if ctx.lines[i] == Formation.Line.MID:
+			mids.append(i)
+			mid_pos.append(ctx.mates[i])
+			any_side.append(0)
+	var mid_marks := Marking.assign(mid_pos, any_side, runners, mark_x)
+	for k in mids.size():
+		if mid_marks[k] != -1:
+			var i := mids[k]
+			out[i] = _mark_order(ctx, i, Marking.goal_side(runners[mid_marks[k]], own_goal, MARK_GAP))
+	for i in free:
+		if out[i] != null:
+			continue
 		match ctx.lines[i]:
 			Formation.Line.MID:
 				# Entre le ballon et notre but, de son côté, pour couper l'axe.
@@ -161,3 +191,9 @@ static func _order(ctx: TacticsContext, i: int, target: Vector3, sprint: bool) -
 	if ctx.lines[i] == Formation.Line.DEF:
 		t.x = minf(t.x, DEF_MAX_X)
 	return Order.new(t, sprint or ctx.mates[i].distance_to(t) > SPRINT_DIST)
+
+
+static func _mark_order(ctx: TacticsContext, i: int, target: Vector3) -> Order:
+	var o := _order(ctx, i, target, false)
+	o.sprint = o.sprint or ctx.mates[i].distance_to(o.target) > MARK_SPRINT_DIST
+	return o
