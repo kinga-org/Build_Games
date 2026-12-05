@@ -86,3 +86,13 @@ Mesures (IA contre IA, 2 × 60 s, graines 42 et 7) :
 - Il te sert quand tu demandes (E) ou quand tu es démarqué avec une ligne libre.
 
 **Comment on saura** (IA contre IA, 2 × 60 s) : en moyenne au plus **2,2** joueurs à moins de 5 m du ballon (aujourd'hui 3,3–3,7) ; une équipe garde le ballon au moins **2 s** en moyenne (aujourd'hui ~1,1 s) ; au plus **30 %** des joueurs en mouvement courent droit vers le ballon (aujourd'hui 43–46 %). Puis l'auteur rejoue.
+
+## Retour playtest n°3 (2026-12-05, après la révision 2)
+
+Retour de l'auteur : « C'est mieux ».
+
+Mesures au moment du playtest (IA contre IA, graine 42, 2 × 60 s) : 2,87 joueurs à < 5 m du ballon (cible a priori 2,2), possession 1,46 s (cible 2 s), 38 % des joueurs en mouvement courant vers le ballon (cible 30 %). Les cibles a priori n'étaient pas atteintes ; l'auteur a jugé le résultat meilleur en jouant. Les seuils du smoke deviennent des garde-fous calés entre l'état validé et l'ancienne mêlée (près du ballon ≤ 3,3 ; possession ≥ 1,2 s ; course vers le ballon ≤ 42 %). Vérifié : l'ancienne version échoue (3,96).
+
+Bug trouvé et corrigé pendant la révision : boucle tacle → tir dans le corps du défenseur collé → reprise, qui pouvait figer le jeu 20 s.
+
+Pistes si l'auteur veut aller plus loin : postes plus ancrés dans leur zone (plus de largeur et de profondeur), possession plus longue.

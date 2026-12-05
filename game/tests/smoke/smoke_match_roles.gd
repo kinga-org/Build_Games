@@ -19,15 +19,16 @@ const R2_HALF := 60.0
 ## FREE_DIST, ou entre lui et notre but (x local plus petit) à moins de GOAL_SIDE_DIST. Sinon il est libre.
 const FREE_DIST := 2.5
 const GOAL_SIDE_DIST := 5.0
-## Ancienne IA (2 × 60 s, graines 42 / 7) : 18 et 19 buts ; attaquants libres 11–17 %.
+## Garde-fous (graine 42, 2 × 60 s), calés après le playtest n°3 où l'auteur a jugé « c'est mieux ».
+## État validé : près du ballon 2,87 ; possession 1,46 s ; courent vers le ballon 38 % ;
+## attaquants libres 34 % ; 11 buts. Ancienne mêlée (avant révision 2) : 3,96 ; 0,88 s ; 45 % ; 18–19 buts.
+## Les seuils sont entre les deux : retomber dans la mêlée fait échouer le test.
 const R2_MAX_GOALS := 18
-## Forme d'équipe (retour playtest n°2) : avant la révision 2, 3,3–3,7 joueurs près du ballon,
-## ~1,1 s de possession, 43–46 % des joueurs en mouvement courant vers le ballon.
 const NEAR_DIST := 5.0
-const R2_MAX_NEAR := 2.2
-const R2_MIN_SPELL := 2.0
-const R2_MAX_RUN_AT := 0.3
-const R2_MAX_FREE_SHARE := 0.2
+const R2_MAX_NEAR := 3.3
+const R2_MIN_SPELL := 1.2
+const R2_MAX_RUN_AT := 0.42
+const R2_MAX_FREE_SHARE := 0.4
 
 var _m: MatchScene
 var _step := 0
