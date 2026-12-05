@@ -46,6 +46,12 @@ var _run_at := 0
 var _changes := 0
 var _last_team := -1
 var _play_time := 0.0
+## Tacles tentés par un joueur qui n'avait pas l'ordre de presser.
+var _rogue_tackles := 0
+var _tackles := 0
+var _prev_cd := {}
+var _prev_may_tackle := {}
+var _prev_carrier: Footballer = null
 
 
 func _initialize() -> void:
@@ -135,6 +141,9 @@ func _r2(delta: float) -> bool:
 		var spell := _play_time / maxf(_changes, 1)
 		var run_at := float(_run_at) / maxf(_moving, 1)
 		print("R2 shape near=%.2f spell=%.2fs run_at=%.2f" % [near, spell, run_at])
+		print("R2 tackles=%d rogue=%d" % [_tackles, _rogue_tackles])
+		if _rogue_tackles > 0:
+			return _fail("R2 %d tacles sans ordre de presser" % _rogue_tackles)
 		if share > R2_MAX_SHARE:
 			return _fail("R2 share=%.3f" % share)
 		if free_share > R2_MAX_FREE_SHARE:
@@ -156,6 +165,7 @@ func _r2(delta: float) -> bool:
 	if not _m.is_playing():
 		return false
 	_shape(delta)
+	_check_tackles()
 	var carrier := _m.ball.carrier as Footballer
 	if carrier == null:
 		return false
@@ -216,3 +226,21 @@ func _shape(delta: float) -> void:
 			to.y = 0
 			if to.length() > 1.0 and v.normalized().dot(to.normalized()) > 0.8:
 				_run_at += 1
+
+
+## Seul le presseur (ordre `tackle`) a le droit de tacler. Un tacle tenté se voit au saut de
+## `tackle_cooldown` ; le porteur qui perd le ballon reçoit aussi une recharge, on l'exclut.
+## L'ordre peut dater de la frame précédente (ordre de passage des scripts), d'où les deux frames.
+func _check_tackles() -> void:
+	var carrier := _m.ball.carrier as Footballer
+	for f in _m.players:
+		var cached := _m.cached_orders(f.team)
+		var order = cached[f.slot] if f.slot < cached.size() else null
+		var may := order != null and (order as TeamTactics.Order).tackle
+		if f.tackle_cooldown > float(_prev_cd.get(f, 0.0)) + 0.01 and f != _prev_carrier:
+			_tackles += 1
+			if not may and not _prev_may_tackle.get(f, false):
+				_rogue_tackles += 1
+		_prev_cd[f] = f.tackle_cooldown
+		_prev_may_tackle[f] = may
+	_prev_carrier = carrier

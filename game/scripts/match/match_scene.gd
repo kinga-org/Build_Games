@@ -189,6 +189,11 @@ func team_orders(team: int) -> Array:
 	return _orders_cache[team]
 
 
+## Derniers ordres calculés, sans recalcul (pour observer le match sans le modifier).
+func cached_orders(team: int) -> Array:
+	return _orders_cache[team]
+
+
 ## Secondes depuis la dernière demande de passe de l'humain (INF si aucune en attente).
 func pass_request_age() -> float:
 	if _pass_request_msec < 0:
