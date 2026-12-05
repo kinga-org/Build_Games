@@ -1,9 +1,8 @@
 extends SceneTree
 ## Smoke : comportement par poste.
 ## R1 : quand l'humain a le ballon, au moins 2 coéquipiers IA ont une ligne de passe libre vers lui.
-## R2 : en défense, les défenseurs restent dans leur camp, et le match n'a pas plus de buts
-## qu'avec l'ancienne IA (IA contre IA). La part d'attaquants libres dans notre tiers est affichée
-## pour information seulement : l'attaque cherche l'espace exprès, cette mesure juge les deux camps.
+## R2 : en défense, les défenseurs restent dans leur camp, les attaquants adverses dans notre tiers
+## ne sont pas plus souvent libres qu'avec l'ancienne IA, et le match n'a pas plus de buts (IA contre IA).
 
 const MATCH := preload("res://scenes/match.tscn")
 const R1_WAIT := 2.0
@@ -17,8 +16,9 @@ const R2_LIMIT := 200.0
 ## FREE_DIST, ou entre lui et notre but (x local plus petit) à moins de GOAL_SIDE_DIST. Sinon il est libre.
 const FREE_DIST := 2.5
 const GOAL_SIDE_DIST := 5.0
-## Ancienne IA (graines 42 / 7 / 99, 2 × 30 s) : 9, 8 et 6 buts.
+## Ancienne IA (graines 42 / 7 / 99, 2 × 30 s) : 9, 8 et 6 buts ; attaquants libres 15 %, 11 %, 17 %.
 const R2_MAX_GOALS := 9
+const R2_MAX_FREE_SHARE := 0.2
 
 var _m: MatchScene
 var _step := 0
@@ -116,6 +116,8 @@ func _r2(delta: float) -> bool:
 				_m.rules.score[0], _m.rules.score[1]])
 		if share > R2_MAX_SHARE:
 			return _fail("R2 share=%.3f" % share)
+		if free_share > R2_MAX_FREE_SHARE:
+			return _fail("R2 free_share=%.3f" % free_share)
 		var goals: int = _m.rules.score[0] + _m.rules.score[1]
 		if goals > R2_MAX_GOALS:
 			return _fail("R2 goals=%d" % goals)

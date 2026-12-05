@@ -32,6 +32,7 @@ var kickoff_taker: Footballer
 var match_clock := 0.0
 
 var _possession_since := 0.0
+var _possession_team := -1
 var _orders_cache: Array = [[], []]
 var _orders_frame: Array[int] = [-1, -1]
 var _prev_ball := Vector3.ZERO
@@ -94,8 +95,11 @@ func _ready() -> void:
 	ball.possession_changed.connect(func(c: Node3D) -> void:
 		if c != kickoff_taker:
 			kickoff_taker = null
-		if c != null:
-			_possession_since = match_clock)
+		var carrier := c as Footballer
+		if carrier != null:
+			_possession_since = TacticsContext.loss_clock_start(_possession_since, _possession_team,
+					carrier.team, match_clock)
+			_possession_team = carrier.team)
 	_reset_kickoff()
 
 
@@ -162,6 +166,8 @@ func tactics_context(team: int) -> TacticsContext:
 	var carrier_team := carrier.team if carrier != null else -1
 	c.phase = TacticsContext.phase_for(team, carrier_team, ball.last_touch_team, ball.linear_velocity.length())
 	c.ball = TacticsContext.to_local(ball.global_position, team)
+	c.ball_velocity = TacticsContext.to_local(ball.linear_velocity, team)
+	c.ball_velocity.y = 0.0
 	c.carrier = TacticsContext.to_local(carrier.global_position, team) if carrier != null else c.ball
 	var formation := formations[team]
 	for f in players:
@@ -184,7 +190,13 @@ func team_orders(team: int) -> Array:
 	var frame := Engine.get_physics_frames()
 	if _orders_frame[team] != frame:
 		_orders_frame[team] = frame
-		_orders_cache[team] = TeamTactics.orders(tactics_context(team))
+		var ctx := tactics_context(team)
+		# Les cibles de la frame précédente servent à garder les points de démarquage stables.
+		var previous: Array = _orders_cache[team]
+		for i in ctx.mates.size():
+			var o = previous[i] if i < previous.size() else null
+			ctx.prev_targets.append((o as TeamTactics.Order).target if o != null else Vector3.INF)
+		_orders_cache[team] = TeamTactics.orders(ctx)
 	return _orders_cache[team]
 
 

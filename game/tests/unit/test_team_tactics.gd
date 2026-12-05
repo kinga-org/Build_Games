@@ -162,3 +162,40 @@ func test_defender_picks_up_runner_before_halfway() -> void:
 	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier, Vector3(3, 0, -1)]))
 	assert_true(absf(_target(o, 0).z - -1.0) < 1.0)
 	assert_true(_target(o, 0).x <= TeamTactics.DEF_MAX_X)
+
+
+func test_ball_in_flight_gets_one_chaser() -> void:
+	# Passe en vol de notre équipe : un joueur va au-devant du ballon, pas personne.
+	var ball := Vector3(-5, 0, 0)
+	var c := _ctx(P.ATTACK, ball, [Vector3(5, 0, 0)])
+	c.ball_velocity = Vector3(-8, 0, -4)
+	var o := TeamTactics.orders(c)
+	assert_eq(_near_count(o, ball + c.ball_velocity * 0.3, 0.5), 1)
+
+
+func test_two_one_two_forwards_take_distinct_spots() -> void:
+	var carrier := Vector3(-12, 0, -4)
+	var opp := [Vector3(10, 0, -6), Vector3(10, 0, 6), Vector3(16, 0, 0)]
+	var c := _ctx(P.ATTACK, carrier, opp, {0: carrier}, "2-1-2")
+	c.carrier_index = 0
+	var o := TeamTactics.orders(c)
+	assert_true(_target(o, 3).distance_to(_target(o, 4)) >= SupportSpots.TAKEN_RADIUS)
+
+
+func test_loose_ball_closest_goes_even_outside_zone() -> void:
+	var ball := Vector3(-15.5, 0, 4)
+	var o := TeamTactics.orders(_ctx(P.LOOSE, ball, [Vector3(5, 0, 0)],
+			{3: Vector3(-15.5, 0, 5.5), 1: Vector3(-15.5, 0, 0)}))
+	assert_true(_target(o, 3).distance_to(ball) < 0.5)
+
+
+func test_loose_ball_past_halfway_not_chased_by_defender() -> void:
+	var ball := Vector3(2, 0, -4)
+	var o := TeamTactics.orders(_ctx(P.LOOSE, ball, [Vector3(8, 0, 0)], {0: Vector3(1.5, 0, -4.5)}))
+	assert_eq(_near_count(o, ball, 0.5), 1)
+	assert_true(_target(o, 0).x <= TeamTactics.DEF_MAX_X)
+
+
+func test_loss_clock_restarts_only_on_team_change() -> void:
+	assert_eq(TacticsContext.loss_clock_start(4.0, 1, 1, 9.0), 4.0)
+	assert_eq(TacticsContext.loss_clock_start(4.0, 0, 1, 9.0), 9.0)
