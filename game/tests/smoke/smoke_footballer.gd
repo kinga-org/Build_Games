@@ -83,9 +83,17 @@ func _physics_process(delta: float) -> bool:
 			if absf(h - 23.0) > 1.5:
 				return _fail("vitesse de tir %.2f au lieu de 23" % h)
 			_ball.take(_g, 1)
-			_f.global_position = _g.global_position + Vector3(-1, 0, 0)
+			_g.facing = Vector3(-1, 0, 0)
+			_f.global_position = _g.global_position + Vector3(1, 0, 0)
 			_next()
-		6:  # tacle
+		6:  # tacle par derrière : sans effet (ni ballon, ni recharge, ni étourdissement)
+			if _frames >= 3:
+				_f.try_tackle()
+				if _ball.carrier != _g or _f.tackle_cooldown > 0.0 or _f.stun_time > 0.0:
+					return _fail("tacle par derrière accepté")
+				_f.global_position = _g.global_position + Vector3(-1, 0, 0)
+				_next()
+		7:  # tacle de face
 			if _frames >= 3:
 				seed(1)
 				_f.try_tackle()

@@ -96,3 +96,15 @@ Mesures au moment du playtest (IA contre IA, graine 42, 2 × 60 s) : 2,87 joueur
 Bug trouvé et corrigé pendant la révision : boucle tacle → tir dans le corps du défenseur collé → reprise, qui pouvait figer le jeu 20 s.
 
 Pistes si l'auteur veut aller plus loin : postes plus ancrés dans leur zone (plus de largeur et de profondeur), possession plus longue.
+
+## Retour playtest n°3 bis — tacle dans le dos (2026-12-05)
+
+Retour de l'auteur : « le defenseur et derrier mois et il arrive a me prendre le ballon », « Beaucoup de fois ».
+
+Cause : le tacle ne regardait que la distance (1,5 m) et réussissait une fois sur deux, même dans le dos du porteur ; le presseur visait le ballon et finissait collé derrière le porteur.
+
+Correctif **[proposition]** :
+- Un tacle venant de plus de 120° du regard du porteur (dans son dos) est impossible : rien ne se passe, ni recharge ni étourdissement. Vaut pour l'IA et pour toi.
+- Le presseur se place à 1 m du porteur côté de notre but, pour tacler de face.
+
+Mesures (IA contre IA, graine 42) : près du ballon 3,20 ; possession 3,64 s (avant : 1,46 s) ; course vers le ballon 34 %.

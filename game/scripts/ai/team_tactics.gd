@@ -31,6 +31,8 @@ const MARK_ZONE := 0.25
 const CHASE_LEAD := 0.3
 ## Un marqueur plus loin que ça de sa place sprinte pour ne pas se faire distancer.
 const MARK_SPRINT_DIST := 2.0
+## Le presseur se place à cette distance du porteur, côté but : il tacle de face, pas de dos.
+const PRESS_GAP := 1.0
 
 
 ## Un ordre par coéquipier ; null pour l'humain et pour le porteur.
@@ -53,7 +55,10 @@ static func orders(ctx: TacticsContext) -> Array:
 	if ctx.phase != TacticsContext.Phase.ATTACK:
 		var presser := _presser(ctx, free)
 		if presser != -1:
-			out[presser] = _order(ctx, presser, ctx.ball, true)
+			var press_at := ctx.ball
+			if ctx.phase == TacticsContext.Phase.DEFEND:
+				press_at = AIDecision.cover_position(ctx.carrier, Vector3(-hl, 0.0, 0.0), PRESS_GAP)
+			out[presser] = _order(ctx, presser, press_at, true)
 			(out[presser] as Order).tackle = ctx.phase == TacticsContext.Phase.DEFEND
 			free.erase(presser)
 		if ctx.phase == TacticsContext.Phase.DEFEND:

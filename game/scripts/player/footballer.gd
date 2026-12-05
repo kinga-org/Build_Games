@@ -126,6 +126,8 @@ func try_tackle() -> void:
 		return
 	if global_position.distance_to(c.global_position) > TACKLE_RANGE:
 		return
+	if not Duel.can_tackle_from(c.global_position, c.facing, global_position):
+		return
 	tackle_cooldown = TACKLE_COOLDOWN
 	if Duel.tackle_succeeds(c.stats, randf()):
 		ball.take(self, team)

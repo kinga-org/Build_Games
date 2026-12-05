@@ -66,15 +66,15 @@ func test_defenders_never_cross_halfway() -> void:
 func test_single_presser() -> void:
 	var carrier := Vector3(-5, 0, 0)
 	var opp := [carrier, Vector3(-8, 0, -5), Vector3(-8, 0, 5), Vector3(2, 0, 0), Vector3(8, 0, 0)]
-	assert_eq(_near_count(TeamTactics.orders(_ctx(P.DEFEND, carrier, opp)), carrier, 0.5), 1)
+	assert_eq(_near_count(TeamTactics.orders(_ctx(P.DEFEND, carrier, opp)), carrier, TeamTactics.PRESS_GAP + 0.1), 1)
 
 
 func test_presser_comes_from_zone() -> void:
 	var carrier := Vector3(-16, 0, 4)
 	var opp := [carrier, Vector3(-10, 0, 0), Vector3(5, 0, 0)]
 	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, opp, {1: Vector3(-16, 0, 0), 3: Vector3(-16, 0, 7)}))
-	assert_true(_target(o, 1).distance_to(carrier) < 0.5)
-	assert_true(_target(o, 3).distance_to(carrier) >= 0.5)
+	assert_true(_target(o, 1).distance_to(carrier) <= TeamTactics.PRESS_GAP + 0.1)
+	assert_true(_target(o, 3).distance_to(carrier) > TeamTactics.PRESS_GAP + 0.1)
 
 
 func test_defender_marks_goal_side() -> void:
@@ -219,3 +219,16 @@ func test_cover_stays_six_meters_back() -> void:
 	# Le couvreur (milieu 3, deuxième plus proche) est sur la ligne porteur → but, à 6 m.
 	assert_near(_target(o, 3).distance_to(carrier), TeamTactics.COVER_DIST)
 	assert_near(TeamTactics.COVER_DIST, 6.0)
+
+
+func test_presser_goes_goal_side_of_carrier() -> void:
+	# Le presseur ne vise pas le ballon (il finirait dans le dos du porteur, sans pouvoir tacler) :
+	# il se place entre le porteur et notre but, assez près pour tacler de face.
+	var carrier := Vector3(-5, 0, 3)
+	var opp := [carrier, Vector3(8, 0, 0)]
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, opp, {3: Vector3(-3, 0, 3)}))
+	var t := _target(o, 3)
+	assert_true((o[3] as TeamTactics.Order).tackle)
+	assert_true(t.x < carrier.x)
+	assert_near(t.distance_to(carrier), TeamTactics.PRESS_GAP)
+	assert_true(TeamTactics.PRESS_GAP < Footballer.TACKLE_RANGE)
