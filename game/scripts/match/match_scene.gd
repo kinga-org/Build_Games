@@ -28,11 +28,7 @@ var human_controller: HumanController
 ## Joueur qui engage ; remis à null dès que le ballon change de porteur.
 var kickoff_taker: Footballer
 
-## Temps de jeu écoulé (n'avance qu'en PLAYING).
-var match_clock := 0.0
 
-var _possession_since := 0.0
-var _possession_team := -1
 var _orders_cache: Array = [[], []]
 var _orders_frame: Array[int] = [-1, -1]
 var _prev_ball := Vector3.ZERO
@@ -94,12 +90,7 @@ func _ready() -> void:
 	rules.phase_changed.connect(_on_phase_changed)
 	ball.possession_changed.connect(func(c: Node3D) -> void:
 		if c != kickoff_taker:
-			kickoff_taker = null
-		var carrier := c as Footballer
-		if carrier != null:
-			_possession_since = TacticsContext.loss_clock_start(_possession_since, _possession_team,
-					carrier.team, match_clock)
-			_possession_team = carrier.team)
+			kickoff_taker = null)
 	_reset_kickoff()
 
 
@@ -115,7 +106,6 @@ func _physics_process(delta: float) -> void:
 		human_controller.enabled = is_playing()
 	var pos := ball.global_position
 	if rules.phase == MatchRules.Phase.PLAYING:
-		match_clock += delta
 		# Ordre important : le but est vérifié avant le chrono (un but à la dernière frame compte).
 		var scorer := bounds.goal_scored_by(_prev_ball, pos)
 		if scorer >= 0:
@@ -181,7 +171,6 @@ func tactics_context(team: int) -> TacticsContext:
 			c.ai.append(f != human)
 		else:
 			c.opponents.append(TacticsContext.to_local(f.global_position, team))
-	c.since_loss = match_clock - _possession_since if c.phase == TacticsContext.Phase.DEFEND else 0.0
 	return c
 
 

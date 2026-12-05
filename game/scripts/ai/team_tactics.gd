@@ -7,6 +7,8 @@ extends RefCounted
 class Order:
 	var target: Vector3
 	var sprint: bool
+	## Seul le presseur a le droit de tacler.
+	var tackle := false
 
 	func _init(t: Vector3, s: bool) -> void:
 		target = t
@@ -18,9 +20,8 @@ const DEF_MAX_X := -0.5
 const DEF_GAP_DEFEND := 9.0
 const DEF_GAP_ATTACK := 8.0
 const MARK_GAP := 1.5
-const COVER_DIST := 3.0
-const COUNTER_PRESS_TIME := 3.0
-const COUNTER_PRESS_RANGE := 8.0
+## Le couvreur reste à cette distance du porteur, côté but : assez loin pour ne pas faire mêlée.
+const COVER_DIST := 6.0
 ## Une cible plus loin que ça fait sprinter.
 const SPRINT_DIST := 6.0
 ## Les adversaires sont pris au marquage dès qu'ils passent ce x (fraction de half_length),
@@ -53,6 +54,7 @@ static func orders(ctx: TacticsContext) -> Array:
 		var presser := _presser(ctx, free)
 		if presser != -1:
 			out[presser] = _order(ctx, presser, ctx.ball, true)
+			(out[presser] as Order).tackle = ctx.phase == TacticsContext.Phase.DEFEND
 			free.erase(presser)
 		if ctx.phase == TacticsContext.Phase.DEFEND:
 			var cover := _closest(ctx, free, ctx.ball)
@@ -112,7 +114,8 @@ static func _defend(ctx: TacticsContext, free: Array[int], out: Array, line_x: f
 			mids.append(i)
 			mid_pos.append(ctx.mates[i])
 			any_side.append(0)
-	var mid_marks := Marking.assign(mid_pos, any_side, runners, mark_x)
+	# Les milieux ne suivent un adversaire que dans notre tiers : sinon ils tiennent leur zone.
+	var mid_marks := Marking.assign(mid_pos, any_side, runners, -hl / 3.0)
 	for k in mids.size():
 		if mid_marks[k] != -1:
 			var i := mids[k]
@@ -127,12 +130,9 @@ static func _defend(ctx: TacticsContext, free: Array[int], out: Array, line_x: f
 				var z := clampf(ctx.ball.z * 0.5 + ctx.sides[i] * 0.3 * hw, -hw + 1.0, hw - 1.0)
 				out[i] = _order(ctx, i, Vector3(x, 0.0, z), false)
 			Formation.Line.FWD:
-				if ctx.since_loss < COUNTER_PRESS_TIME \
-						and ctx.mates[i].distance_to(ctx.carrier) < COUNTER_PRESS_RANGE:
-					out[i] = _order(ctx, i, ctx.carrier, true)
-				else:
-					var x := clampf(ctx.ball.x + 8.0, -0.1 * hl, 0.3 * hl)
-					out[i] = _order(ctx, i, Vector3(x, 0.0, ctx.bases[i].z), false)
+				# Pas de contre-pressing : l'attaquant reste devant pour la contre-attaque.
+				var x := clampf(ctx.ball.x + 8.0, -0.1 * hl, 0.3 * hl)
+				out[i] = _order(ctx, i, Vector3(x, 0.0, ctx.bases[i].z), false)
 
 
 static func _attack(ctx: TacticsContext, free: Array[int], out: Array, line_x: float) -> void:

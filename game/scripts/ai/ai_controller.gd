@@ -49,17 +49,18 @@ func _decide() -> void:
 	if me.has_ball():
 		_decide_with_ball()
 		return
+	# Placement selon le poste : l'ordre vient de la tactique d'équipe.
+	var order = match_scene.team_orders(me.team)[me.slot]
+	if order == null:
+		return
+	var o := order as TeamTactics.Order
+	_go(TacticsContext.to_local(o.target, me.team), o.sprint)
+	# Seul le presseur tacle (sinon tout le monde se jette et le ballon change de pied sans arrêt).
 	var carrier := match_scene.ball.carrier as Footballer
-	# Tout joueur au contact du porteur adverse peut tenter un tacle.
-	if carrier != null and carrier.team != me.team \
+	if o.tackle and carrier != null and carrier.team != me.team \
 			and me.global_position.distance_to(carrier.global_position) < Footballer.TACKLE_RANGE \
 			and randf() < TACKLE_CHANCE:
 		me.try_tackle()
-	# Placement selon le poste : l'ordre vient de la tactique d'équipe.
-	var order = match_scene.team_orders(me.team)[me.slot]
-	if order != null:
-		var o := order as TeamTactics.Order
-		_go(TacticsContext.to_local(o.target, me.team), o.sprint)
 
 
 func _decide_with_ball() -> void:

@@ -6,7 +6,7 @@ const P := TacticsContext.Phase
 
 
 ## Contexte de test : coéquipiers aux positions de base de la formation (sauf `moved`),
-## tous IA, since_loss = 10, porteur = ballon.
+## tous IA, porteur = ballon.
 func _ctx(phase: TacticsContext.Phase, ball: Vector3, opponents: Array, moved: Dictionary = {},
 		formation: String = "2-2-1") -> TacticsContext:
 	var f := Formation.preset(formation)
@@ -17,7 +17,6 @@ func _ctx(phase: TacticsContext.Phase, ball: Vector3, opponents: Array, moved: D
 	c.ball = ball
 	c.carrier = ball
 	c.carrier_index = -1
-	c.since_loss = 10.0
 	for i in f.size():
 		var base := f.base_position(i, 0, HL, HW)
 		c.bases.append(base)
@@ -86,14 +85,14 @@ func test_defender_marks_goal_side() -> void:
 	assert_true(_target(o, 0).distance_to(free_opp) <= 1.6)
 
 
-func test_counter_press_then_hold() -> void:
+func test_striker_holds_after_loss() -> void:
+	# Plus de contre-pressing : même juste après la perte, l'attaquant reste devant.
 	var carrier := Vector3(3, 0, 0)
 	var moved := {2: Vector3(2, 0, 0), 3: Vector3(2, 0, 2), 4: Vector3(3, 0, 5)}
 	var c := _ctx(P.DEFEND, carrier, [carrier], moved)
-	c.since_loss = 1.0
-	assert_true(_target(TeamTactics.orders(c), 4).distance_to(carrier) < 0.5)
-	c.since_loss = 5.0
-	assert_true(_target(TeamTactics.orders(c), 4).x >= -0.1 * HL)
+	var o := TeamTactics.orders(c)
+	assert_true(_target(o, 4).distance_to(carrier) >= 0.5)
+	assert_true(_target(o, 4).x >= -0.1 * HL)
 
 
 func test_attack_mids_have_open_distinct_lanes() -> void:
@@ -196,6 +195,27 @@ func test_loose_ball_past_halfway_not_chased_by_defender() -> void:
 	assert_true(_target(o, 0).x <= TeamTactics.DEF_MAX_X)
 
 
-func test_loss_clock_restarts_only_on_team_change() -> void:
-	assert_eq(TacticsContext.loss_clock_start(4.0, 1, 1, 9.0), 4.0)
-	assert_eq(TacticsContext.loss_clock_start(4.0, 0, 1, 9.0), 9.0)
+func test_only_presser_tackles() -> void:
+	var carrier := Vector3(-5, 0, 0)
+	var opp := [carrier, Vector3(-8, 0, -5), Vector3(-8, 0, 5), Vector3(2, 0, 0)]
+	var n := 0
+	for o in TeamTactics.orders(_ctx(P.DEFEND, carrier, opp)):
+		if o != null and (o as TeamTactics.Order).tackle:
+			n += 1
+	assert_eq(n, 1)
+
+
+func test_defend_at_most_two_near_ball() -> void:
+	var carrier := Vector3(2, 0, 0)
+	var opp := [carrier, Vector3(-3, 0, -4), Vector3(-3, 0, 4), Vector3(-8, 0, 1)]
+	var moved := {2: Vector3(0, 0, -2), 3: Vector3(0, 0, 2), 4: Vector3(6, 0, 4)}
+	var c := _ctx(P.DEFEND, carrier, opp, moved)
+	assert_true(_near_count(TeamTactics.orders(c), carrier, 5.0) <= 2)
+
+
+func test_cover_stays_six_meters_back() -> void:
+	var carrier := Vector3(0, 0, 0)
+	var o := TeamTactics.orders(_ctx(P.DEFEND, carrier, [carrier], {2: Vector3(1, 0, 0), 3: Vector3(-2, 0, 1)}))
+	# Le couvreur (milieu 3, deuxième plus proche) est sur la ligne porteur → but, à 6 m.
+	assert_near(_target(o, 3).distance_to(carrier), TeamTactics.COVER_DIST)
+	assert_near(TeamTactics.COVER_DIST, 6.0)

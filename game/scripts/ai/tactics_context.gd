@@ -26,8 +26,6 @@ var ai: Array[bool] = []
 var opponents: Array[Vector3] = []
 ## Cible de chaque coéquipier à la décision précédente (Vector3.INF si aucune), repère local.
 var prev_targets: Array[Vector3] = []
-## Secondes depuis la perte du ballon (DEFEND).
-var since_loss := 0.0
 
 
 ## Passe du repère monde au repère local de l'équipe ; la même fonction fait le retour.
@@ -44,8 +42,3 @@ static func phase_for(team: int, carrier_team: int, last_touch_team: int, ball_s
 		return Phase.ATTACK
 	return Phase.LOOSE
 
-
-## Début du chrono « depuis la perte du ballon » quand le porteur change.
-## Il ne repart que si le ballon change d'équipe, pas à chaque passe.
-static func loss_clock_start(prev_start: float, prev_team: int, new_team: int, now: float) -> float:
-	return prev_start if new_team == prev_team else now
