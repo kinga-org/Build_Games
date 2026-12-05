@@ -138,3 +138,13 @@ Chaque étape se termine par une session où l'auteur joue et donne son avis ava
 - Détails de l'IA tant qu'elle remplit les comportements listés.
 - Mapping exact des touches.
 - Tests automatisés là où ils ont du sens (règles du match, score, chrono).
+
+## 9. Retours playtest — étape 1 (2026-12-05)
+
+Retour de l'auteur, mot pour mot :
+
+> « Le retour que je vois c'est l'IA défensif. L'IA est quand même très mauvais surtout ceux de mon équipe et le positionnement. Est-ce que tu sais qu'il y a des défenseurs des milieux et des attaquants ? »
+
+Constat technique (Claude) : les 5 rôles existent dans le code (2 défenseurs, 1 milieu, 2 attaquants), mais ils ne servent qu'à fixer une position de départ. En jeu, tous les joueurs se comportent pareil : le plus proche court au ballon, un deuxième se place devant le porteur adverse, et les autres retournent à leur point de base décalé vers le ballon. Personne ne marque d'adversaire, les défenseurs n'ont pas de limite de montée, les attaquants ne cherchent pas d'espace, et les coéquipiers de l'humain ne se démarquent pas pour lui offrir une passe.
+
+Pas encore testé ou pas encore commenté : contrôles, caméra, mode « premier à X », terrain à lignes.
