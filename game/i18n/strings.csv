@@ -1,0 +1,24 @@
+keys,fr
+UI_TITLE,Baolim-pokotany
+UI_PLAY,Jouer
+UI_END_MODE,Fin du match
+UI_MODE_TIME,Au temps
+UI_MODE_GOALS,Premier à X buts
+UI_DURATION,Durée d'une mi-temps
+UI_MINUTES,%d min
+UI_GOALS_TARGET,Buts pour gagner
+UI_FIELD,Terrain
+UI_FIELD_WALLS,Avec murs
+UI_FIELD_LINES,Avec lignes
+HUD_FIRST_TO,Premier à %d
+MSG_KICKOFF,Engagement !
+MSG_GOAL,BUT !
+MSG_HALFTIME,Mi-temps
+MSG_FULLTIME,Fin du match
+RESULT_WIN,Victoire !
+RESULT_LOSS,Défaite
+RESULT_DRAW,Match nul
+UI_REPLAY,Rejouer
+UI_MENU,Menu
+UI_RESUME,Reprendre
+UI_PAUSE,Pause
