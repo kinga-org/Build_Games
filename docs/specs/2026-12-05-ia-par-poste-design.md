@@ -57,3 +57,17 @@ Choix de formation dans le menu, gardiens (7v7), consignes tactiques, fautes. Le
 ## Laissé au constructeur
 
 Distances exactes, fréquence de décision, notation des points candidats, découpage du code.
+
+## Retour playtest n°2 (2026-12-05, après l'IA par poste)
+
+Retour de l'auteur, mot pour mot :
+
+> « Non c'est comme une match d'enfant tout le monde n'occupe pas leur role respective, tout le monde va sur le ballon et il n y pas beaucoup d'appel de bale »
+
+Mesures (IA contre IA, 2 × 60 s, graines 42 et 7) :
+- Joueurs à moins de 5 m du ballon : 3,3–3,7 (ancienne IA : 3,3–3,4). Aucun progrès.
+- Le ballon change d'équipe toutes les ~0,45 s : 94–127 pertes par match (40–67 tacles réussis), 13–18 buts.
+- En défense, 2,9–3,4 des 4 joueurs IA de l'équipe ont un ordre qui les envoie à moins de 5 m du ballon (presseur + couvreur à 3 m + contre-pressing de l'attaquant presque toujours actif + milieux qui marquent les soutiens du porteur). En attaque : 0,5.
+- 43–46 % des joueurs en mouvement courent droit vers le ballon.
+- Le porteur IA dribble vers le but et ne passe que sous pression (< 2,5 m) et vers l'avant (cône 40°) : les démarquages ne sont presque jamais servis.
+- Essais isolés : couvreur à 6 m → ordres près du ballon en défense 2,9 → 1,9 ; sans contre-pressing ou milieux marquant seulement dans notre tiers → effet faible ; passe précoce du porteur → +30 % de passes, −20 % de pertes, mêlée inchangée.
