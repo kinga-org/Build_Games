@@ -76,6 +76,8 @@ func _show_message(key: String) -> void:
 
 
 func _on_finished(winner: int) -> void:
+	# La fin peut être déclenchée par le but décisif, avant que score_changed soit émis.
+	_update_score()
 	_result.text = tr("RESULT_DRAW") if winner < 0 else (tr("RESULT_WIN") if winner == 0 else tr("RESULT_LOSS"))
 	_final_score.text = _score.text
 	_end_panel.visible = true

@@ -11,6 +11,8 @@ const KICK_BLOCK_TIME := 0.25
 ## Porteur actuel (un Footballer, qui expose `facing: Vector3`), ou null.
 var carrier: Node3D = null
 var last_touch_team: int = -1
+## Si défini (terrain à murs), le ballon porté reste à l'intérieur du terrain.
+var carry_bounds: FieldBounds = null
 
 var _blocked: Node3D = null
 var _block_time := 0.0
@@ -30,7 +32,8 @@ func _physics_process(delta: float) -> void:
 	_block_time = maxf(_block_time - delta, 0.0)
 	if carrier != null:
 		var facing: Vector3 = carrier.get("facing")
-		global_position = carrier.global_position + facing * CARRY_DISTANCE + Vector3(0, RADIUS, 0)
+		var p := carrier.global_position + facing * CARRY_DISTANCE + Vector3(0, RADIUS, 0)
+		global_position = carry_bounds.clamp_inside(p) if carry_bounds != null else p
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

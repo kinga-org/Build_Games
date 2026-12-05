@@ -3,7 +3,7 @@ extends Node
 ## IA d'un joueur : se placer, aller au ballon, presser, passer, dribbler, tirer.
 
 const DECISION_INTERVAL := 0.15
-const TACKLE_CHANCE := 0.35
+const TACKLE_CHANCE := 0.6
 const HUMAN_REQUEST_WINDOW := 1.5
 const HUMAN_OPEN_DIST := 25.0
 const HUMAN_MARK_DIST := 3.0
@@ -61,11 +61,12 @@ func _decide() -> void:
 	var positions: Array[Vector3] = []
 	for f in team:
 		positions.append(f.global_position)
+	# Tout défenseur au contact du porteur adverse peut tenter un tacle.
+	if carrier != null and me.global_position.distance_to(carrier.global_position) < Footballer.TACKLE_RANGE \
+			and randf() < TACKLE_CHANCE:
+		me.try_tackle()
 	if team[AIDecision.closest_index(positions, ball.global_position)] == me:
 		_go(ball.global_position + ball.linear_velocity * 0.3, true)
-		if carrier != null and me.global_position.distance_to(carrier.global_position) < Footballer.TACKLE_RANGE \
-				and randf() < TACKLE_CHANCE:
-			me.try_tackle()
 	elif carrier != null and team[AIDecision.second_closest_index(positions, ball.global_position)] == me:
 		# Deuxième défenseur : se place entre le porteur et notre but.
 		var own_goal := match_scene.attack_goal_center(1 - me.team)
@@ -80,6 +81,14 @@ func _decide_with_ball() -> void:
 	if human_mate and match_scene.pass_request_age() < HUMAN_REQUEST_WINDOW:
 		match_scene.clear_pass_request()
 		me.pass_to(human)
+		return
+	if match_scene.kickoff_taker == me:
+		# Engagement : la première action est une passe au coéquipier le plus proche.
+		var mates_k := match_scene.teammates_of(me)
+		var pos_k: Array[Vector3] = []
+		for m in mates_k:
+			pos_k.append(m.global_position)
+		me.pass_to(mates_k[AIDecision.closest_index(pos_k, me.global_position)])
 		return
 	var goal := match_scene.attack_goal_center(me.team)
 	var to_goal := goal - me.global_position
@@ -121,7 +130,8 @@ func _dribble(to_goal: Vector3, nearest_opp: Footballer, pressure: float) -> voi
 		var away := me.global_position - nearest_opp.global_position
 		away.y = 0.0
 		dir = (dir + away.normalized() * 0.6).normalized()
-	_go(me.global_position + dir * 3.0, pressure < 4.0)
+	# Le porteur ne sprinte pas : les défenseurs (qui sprintent) doivent pouvoir le rattraper.
+	_go(me.global_position + dir * 3.0, false)
 	if pressure < 2.0:
 		me.dribble_burst()
 

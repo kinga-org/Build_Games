@@ -22,6 +22,9 @@ var ball: Ball
 var players: Array[Footballer] = []
 var human: Footballer
 var camera: MatchCamera
+var human_controller: HumanController
+## Joueur qui engage ; remis à null dès que le ballon change de porteur.
+var kickoff_taker: Footballer
 
 var _prev_ball := Vector3.ZERO
 var _wait := 0.0
@@ -37,6 +40,8 @@ func _ready() -> void:
 	rules = MatchRules.new(config, 0)
 	FieldBuilder.build(self, config)
 	ball = BALL.instantiate()
+	if config.field_type == MatchConfig.FieldType.WALLS:
+		ball.carry_bounds = bounds
 	add_child(ball)
 	for team in 2:
 		for role in Formation.Role.values():
@@ -54,11 +59,12 @@ func _ready() -> void:
 		camera = MatchCamera.new()
 		camera.target = human
 		add_child(camera)
-		var ctrl := HumanController.new()
-		ctrl.camera = camera
-		ctrl.teammates = teammates_of(human)
-		ctrl.opponents = opponents_of(human)
-		human.add_child(ctrl)
+		human_controller = HumanController.new()
+		human_controller.camera = camera
+		human_controller.teammates = teammates_of(human)
+		human_controller.opponents = opponents_of(human)
+		human_controller.enabled = false
+		human.add_child(human_controller)
 		human.pass_requested.connect(_on_pass_requested)
 	else:
 		var spectator := Camera3D.new()
@@ -72,6 +78,9 @@ func _ready() -> void:
 			ai.match_scene = self
 			f.add_child(ai)
 	rules.phase_changed.connect(_on_phase_changed)
+	ball.possession_changed.connect(func(c: Node3D) -> void:
+		if c != kickoff_taker:
+			kickoff_taker = null)
 	_reset_kickoff()
 
 
@@ -82,6 +91,9 @@ func _physics_process(delta: float) -> void:
 			var cb := _pending
 			_pending = Callable()
 			cb.call()
+	if human_controller != null:
+		# Comme les bots, l'humain est figé hors du jeu (engagement, pause après but, mi-temps, fin).
+		human_controller.enabled = is_playing()
 	var pos := ball.global_position
 	if rules.phase == MatchRules.Phase.PLAYING:
 		# Ordre important : le but est vérifié avant le chrono (un but à la dernière frame compte).
@@ -162,6 +174,7 @@ func _reset_kickoff() -> void:
 	var side := 1.0 if team == 0 else -1.0
 	_place(kicker, Vector3(-side * 0.6, 0, 0))
 	ball.take(kicker, team)
+	kickoff_taker = kicker
 	message.emit("MSG_KICKOFF")
 	_after(KICKOFF_DELAY, rules.start_play)
 

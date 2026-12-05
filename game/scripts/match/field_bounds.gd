@@ -53,6 +53,15 @@ func restart_position(pos: Vector3, kind: Out) -> Vector3:
 	return pos
 
 
+## Ramène le ballon à l'intérieur des lignes (sauf dans la bouche du but).
+func clamp_inside(pos: Vector3) -> Vector3:
+	var out := pos
+	out.z = clampf(pos.z, -half_width + BALL_RADIUS, half_width - BALL_RADIUS)
+	if not _in_goal_mouth(out):
+		out.x = clampf(pos.x, -half_length + BALL_RADIUS, half_length - BALL_RADIUS)
+	return out
+
+
 func contains(pos: Vector3, margin: float) -> bool:
 	return absf(pos.x) <= half_length + margin and absf(pos.z) <= half_width + margin
 

@@ -75,3 +75,15 @@ func test_contains_with_margin() -> void:
 func test_goal_counts_when_previous_frame_straddles_line() -> void:
 	assert_eq(_b().goal_scored_by(Vector3(20.07, 0.11, 0), Vector3(20.24, 0.11, 0)), 0)
 	assert_eq(_b().goal_scored_by(Vector3(-20.07, 0.11, 0), Vector3(-20.24, 0.11, 0)), 1)
+
+
+func test_clamp_inside_keeps_ball_off_side_wall() -> void:
+	assert_vec_near(_b().clamp_inside(Vector3(3, 0.11, 10.2)), Vector3(3, 0.11, 9.89))
+
+
+func test_clamp_inside_keeps_ball_off_end_wall() -> void:
+	assert_vec_near(_b().clamp_inside(Vector3(-20.3, 0.11, 5)), Vector3(-19.89, 0.11, 5))
+
+
+func test_clamp_inside_lets_ball_into_goal_mouth() -> void:
+	assert_vec_near(_b().clamp_inside(Vector3(20.3, 0.11, 0)), Vector3(20.3, 0.11, 0))
