@@ -5,8 +5,8 @@ extends Node
 const DECISION_INTERVAL := 0.15
 const TACKLE_CHANCE := 0.6
 const HUMAN_REQUEST_WINDOW := 1.5
-const HUMAN_OPEN_DIST := 25.0
-const HUMAN_MARK_DIST := 3.0
+## Vitesse (m/s) vers le but adverse au-delà de laquelle l'humain « fait un appel ».
+const HUMAN_RUN_SPEED := 2.0
 const MIN_HOLD_TIME := 0.4
 const ARRIVE_DIST := 0.4
 
@@ -96,10 +96,20 @@ func _decide_with_ball() -> void:
 	var positions: Array[Vector3] = []
 	for m in mates:
 		positions.append(m.global_position)
-	var pass_idx := PassTargeting.pick_target(me.global_position, to_goal, positions)
-	var human_open := human_mate and me.global_position.distance_to(human.global_position) < HUMAN_OPEN_DIST \
-			and not _is_marked(human, opponents)
-	match AIDecision.carrier_action(to_goal.length(), pressure, pass_idx >= 0, human_open, randf()):
+	var opp_pos: Array[Vector3] = []
+	for o in opponents:
+		opp_pos.append(o.global_position)
+	# L'humain qui fait un appel (court vers le but adverse) est servi en priorité.
+	var prefer := -1
+	if human_mate and Vector3(human.velocity.x, 0.0, human.velocity.z).dot(to_goal.normalized()) > HUMAN_RUN_SPEED:
+		prefer = mates.find(human)
+	var pass_idx := AIDecision.choose_pass(me.global_position, to_goal, positions, opp_pos, prefer)
+	var human_open := human_mate and pass_idx != -1 and mates[pass_idx] == human
+	var gain := 0.0
+	if pass_idx != -1:
+		gain = (positions[pass_idx] - me.global_position).dot(to_goal.normalized())
+	var shot_open := PassTargeting.lane_open(me.global_position, goal, opp_pos, AIDecision.SHOT_CLEARANCE)
+	match AIDecision.carrier_action(to_goal.length(), pressure, pass_idx >= 0, human_open, randf(), gain, shot_open):
 		AIDecision.Action.SHOOT:
 			var spread := match_scene.config.goal_width * 0.35
 			var aim := goal + Vector3(0, 0, randf_range(-spread, spread)) - me.global_position
@@ -114,21 +124,12 @@ func _decide_with_ball() -> void:
 
 func _dribble(to_goal: Vector3, nearest_opp: Footballer, pressure: float) -> void:
 	var dir := to_goal.normalized()
-	if nearest_opp != null and pressure < 4.0:
-		var away := me.global_position - nearest_opp.global_position
-		away.y = 0.0
-		dir = (dir + away.normalized() * 0.6).normalized()
+	if nearest_opp != null:
+		dir = AIDecision.dribble_dir(to_goal, me.global_position, nearest_opp.global_position)
 	# Le porteur ne sprinte pas : les défenseurs (qui sprintent) doivent pouvoir le rattraper.
 	_go(me.global_position + dir * 3.0, false)
 	if pressure < 2.0:
 		me.dribble_burst()
-
-
-func _is_marked(f: Footballer, opponents: Array[Footballer]) -> bool:
-	for o in opponents:
-		if o.global_position.distance_to(f.global_position) < HUMAN_MARK_DIST:
-			return true
-	return false
 
 
 func _go(target: Vector3, sprint: bool) -> void:

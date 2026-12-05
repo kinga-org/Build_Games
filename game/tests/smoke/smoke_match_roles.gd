@@ -130,14 +130,14 @@ func _r2(delta: float) -> bool:
 		print("R2 samples=%d violations=%d share=%.3f free=%d/%d(third)/%d(def) free_share=%.3f score=%d-%d" % [
 				_samples, _violations, share, _free_samples, _third_samples, _def_samples, free_share,
 				_m.rules.score[0], _m.rules.score[1]])
-		if share > R2_MAX_SHARE:
-			return _fail("R2 share=%.3f" % share)
-		if free_share > R2_MAX_FREE_SHARE:
-			return _fail("R2 free_share=%.3f" % free_share)
 		var near := float(_near) / maxf(_frames, 1)
 		var spell := _play_time / maxf(_changes, 1)
 		var run_at := float(_run_at) / maxf(_moving, 1)
 		print("R2 shape near=%.2f spell=%.2fs run_at=%.2f" % [near, spell, run_at])
+		if share > R2_MAX_SHARE:
+			return _fail("R2 share=%.3f" % share)
+		if free_share > R2_MAX_FREE_SHARE:
+			return _fail("R2 free_share=%.3f" % free_share)
 		if near > R2_MAX_NEAR:
 			return _fail("R2 near=%.2f" % near)
 		if spell < R2_MIN_SPELL:
