@@ -108,3 +108,5 @@ Correctif **[proposition]** :
 - Le presseur se place à 1 m du porteur côté de notre but, pour tacler de face.
 
 Mesures (IA contre IA, graine 42) : près du ballon 3,20 ; possession 3,64 s (avant : 1,46 s) ; course vers le ballon 34 %.
+
+**Plus tard [toi]** : un défenseur pourra prendre le ballon par derrière, mais seulement avec un vrai tacle (geste du pied visible). À faire quand les joueurs auront des jambes et des animations ; d'ici là, le tacle par derrière reste interdit.
