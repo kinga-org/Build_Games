@@ -29,3 +29,26 @@ static func closest_index(positions: Array[Vector3], point: Vector3) -> int:
 			best_d = d
 			best = i
 	return best
+
+
+static func second_closest_index(positions: Array[Vector3], point: Vector3) -> int:
+	var first := closest_index(positions, point)
+	var best := -1
+	var best_d := INF
+	for i in positions.size():
+		if i == first:
+			continue
+		var d := positions[i].distance_squared_to(point)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Point de couverture : sur la ligne porteur → son propre but, à `dist` mètres du porteur,
+## sans dépasser le point situé à 1 m devant le but.
+static func cover_position(carrier_pos: Vector3, own_goal: Vector3, dist: float) -> Vector3:
+	var to_goal := own_goal - carrier_pos
+	to_goal.y = 0.0
+	var d := minf(dist, maxf(to_goal.length() - 1.0, 0.0))
+	return carrier_pos + to_goal.normalized() * d

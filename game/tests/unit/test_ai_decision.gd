@@ -30,3 +30,16 @@ func test_dribble_otherwise() -> void:
 func test_closest_index() -> void:
 	assert_eq(AIDecision.closest_index(_arr([Vector3(5, 0, 0), Vector3(1, 0, 0), Vector3(3, 0, 0)]), Vector3.ZERO), 1)
 	assert_eq(AIDecision.closest_index(_arr([]), Vector3.ZERO), -1)
+
+
+func test_cover_position_between_carrier_and_own_goal() -> void:
+	assert_vec_near(AIDecision.cover_position(Vector3(0, 0, 0), Vector3(20, 0, 0), 3.0), Vector3(3, 0, 0))
+
+
+func test_cover_position_never_behind_goal() -> void:
+	assert_vec_near(AIDecision.cover_position(Vector3(18, 0, 0), Vector3(20, 0, 0), 3.0), Vector3(19, 0, 0))
+
+
+func test_second_closest_index() -> void:
+	assert_eq(AIDecision.second_closest_index(_arr([Vector3(5, 0, 0), Vector3(1, 0, 0), Vector3(3, 0, 0)]), Vector3.ZERO), 2)
+	assert_eq(AIDecision.second_closest_index(_arr([Vector3(1, 0, 0)]), Vector3.ZERO), -1)
